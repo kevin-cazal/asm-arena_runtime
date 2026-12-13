@@ -26,7 +26,14 @@ rien n'est encore réglé pour des élèves.
 | « fautif : pas de STP » | à la fin du match, le programme était encore en cours ou planté : ses cases ne comptent pas, son score est 0 |
 
 Un cycle : chaque programme exécute une instruction, à tour de rôle. Un match dure 2000 cycles
-par défaut ; `?cycles=1000` dans l'adresse, ou l'étape de la plateforme, le règlent.
+par défaut ; `?cycles=1000`, `?memoire=petite|moyenne|grande` (64, 128, 256 cases) et
+`?carte=plaine|couloirs|forteresse` dans l'adresse, ou l'étape de la plateforme
+(`runtime.params.steps`), les règlent. Une instruction occupe **une case par mot** : `SET r1 #42`
+en occupe trois ; r1 au départ est la taille du programme en cases. Un nombre écrit par un
+programme sur une case d'opérande est pris tel quel (une valeur là où on lit, l'adresse d'une
+case là où on écrit, un décalage pour un saut) ; un opcode à la place d'un opérande plante.
+Les murs (hachurés) font planter celui qui y écrit ; la zone à tenir (pointillés) n'accepte que
+les écritures de la couleur qui a écrit son verrou (sa première case).
 
 ### Instructions
 
@@ -79,6 +86,7 @@ et il repeint les cases d'un élève qui s'est arrêté. Il est en attente d'une
 | `js/ui.js` | l'éditeur, les boutons, la sauvegarde du code (`localStorage`, clés `aa.*`) ; le spectacle vient de `spectacle.js` |
 | `js/dessin.js`, `js/spectacle.js`, `js/juice.js`, `css/juice.css` | le dessin de la mémoire et tout le spectacle d'un match (cases qui sautent, caméra, bandeau, barre de territoire, écran de fin, sons, mode muet) : partagés avec le tournoi |
 | `js/match.js` | un match sans écran, le suivi (moment décisif, courbe), les rencontres, le classement, le tableau, les visages |
+| `js/cartes.js` | les cartes : la plaine, les couloirs (deux murs), la forteresse (une zone à tenir) ; une étape ou un tournoi en choisit une |
 | `js/platform.js` | le code de validation `arene{…}` pour la plateforme |
 | `tests/vm.test.js` | `npm test` : la machine, les bots, un programme de référence qui bat chaque bot |
 
@@ -111,7 +119,7 @@ TOURNOI_ADMIN_PASS=secret DATA_DIR=./server/data node server/server.js   # http:
 | Page | Qui | Quoi |
 |---|---|---|
 | `/tournoi/` | les participants | entrer le code du tournoi et un nom, coller son programme, « Charger » ; le classement de la poule, ses rencontres, la finale |
-| `/tournoi/admin` | l'organisateur | créer un tournoi (mot de passe `TOURNOI_ADMIN_PASS`, nom, mémoire 64 / 128 / 256, cycles) : il reçoit le code ; « Clore les chargements et lancer la finale », puis « Révéler le tour suivant » |
+| `/tournoi/admin` | l'organisateur | créer un tournoi (mot de passe `TOURNOI_ADMIN_PASS`, nom, mémoire 64 / 128 / 256, carte, cycles) : il reçoit le code ; « Clore les chargements et lancer la finale », puis « Jouer ce tour devant la salle » ou « Révéler sans jouer » ; retirer un joueur, supprimer le tournoi, copier le lien d'organisateur (`admin?t=CODE&jeton=…`, il donne la main) |
 | `/tournoi/rejeu?t=CODE&m=ID` | tout le monde à la fin, chaque joueur pour ses matchs avant | le match rejoué dans l'arène, avec l'animation |
 
 Déroulement : chaque chargement d'un programme rejoue toutes les rencontres de ce joueur

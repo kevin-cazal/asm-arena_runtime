@@ -6,6 +6,11 @@ import { toast, secouer, avant, apres, confettis, Sons, muet, boutonMuet } from 
 const $ = (id) => document.getElementById(id);
 let admin = lire("tournoi.admin", {});
 let courant = lire("tournoi.admin.courant", null);
+// Un lien d'organisateur : admin?t=CODE&jeton=… ouvre le tournoi sur un autre navigateur.
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get("t") && q.get("jeton")) { admin[q.get("t").toUpperCase()] = q.get("jeton"); ecrire("tournoi.admin", admin); courant = q.get("t").toUpperCase(); ecrire("tournoi.admin.courant", courant); history.replaceState(null, "", "admin"); }
+} catch { /* */ }
 let etat = null, signature = "", champion = "";
 const sons = new Sons();
 boutonMuet(document.querySelector(".barre"), sons);
@@ -18,7 +23,7 @@ $("form-creer").addEventListener("submit", async (e) => {
   e.preventDefault();
   message($("msg-creer"), "");
   try {
-    const t = await appel("POST", "tournois", { adminPass: $("pass").value, name: $("nom").value, taille: $("taille").value, cycles: Number($("cycles").value) });
+    const t = await appel("POST", "tournois", { adminPass: $("pass").value, name: $("nom").value, taille: $("taille").value, carte: $("carte").value, cycles: Number($("cycles").value) });
     admin[t.code] = t.adminToken; ecrire("tournoi.admin", admin);
     courant = t.code; ecrire("tournoi.admin.courant", courant);
     ecrire("tournoi.admin.pass", $("pass").value);
@@ -68,6 +73,24 @@ $("jouer-tour").addEventListener("click", () => {
 
 // Le podium : les trois premiers du tableau final.
 $("podium").addEventListener("click", () => podium());
+$("lien-orga").addEventListener("click", async () => {
+  const lien = `${location.origin}${location.pathname.replace(/admin$/, "")}admin?t=${courant}&jeton=${encodeURIComponent(admin[courant])}`;
+  try { await navigator.clipboard.writeText(lien); toast("Lien d'organisateur copié : il donne la main sur ce tournoi, ne le partage qu'à un autre organisateur.", "succes", 5000); }
+  catch { prompt("Le lien d'organisateur :", lien); }
+});
+$("supprimer").addEventListener("click", async () => {
+  if (!confirm(`Supprimer le tournoi ${courant} et tous ses matchs ?`)) return;
+  try { await appel("DELETE", `tournois/${courant}`, null, admin[courant]); delete admin[courant]; ecrire("tournoi.admin", admin); courant = null; ecrire("tournoi.admin.courant", null); etat = null; montrer(); toast("Tournoi supprimé.", "info"); }
+  catch (err) { toast(err.message, "erreur"); }
+});
+// Retirer un joueur : un petit lien sur sa ligne de la poule, tant que la poule est ouverte.
+$("tbody").addEventListener("click", async (e) => {
+  const a = e.target.closest("a[data-retirer]"); if (!a) return;
+  e.preventDefault();
+  if (!confirm(`Retirer ${a.dataset.nom} du tournoi ?`)) return;
+  try { await appel("DELETE", `tournois/${courant}/joueurs/${a.dataset.retirer}`, null, admin[courant]); toast(`${a.dataset.nom} retiré.`, "info"); await rafraichir(); }
+  catch (err) { toast(err.message, "erreur"); }
+});
 function podium() {
   const noms = Object.fromEntries(etat.joueurs.map((j) => [j.id, j]));
   const tours = etat.tableau.tours;
@@ -95,12 +118,13 @@ async function rafraichir() {
 function montrer() {
   const ok = !!etat;
   for (const id of ["tournoi", "classement"]) $(id).hidden = !ok;
-  if (!ok) return;
+  if (!ok) { $("tableau").hidden = true; return; }
   $("titre-tournoi").textContent = etat.name;
   $("code").textContent = etat.code;
   $("phase").textContent = PHASES[etat.phase];
   const charges = etat.joueurs.filter((j) => j.programme).length;
-  $("infos").textContent = `${etat.size} cases · ${etat.cycles} cycles · ${etat.joueurs.length} joueur(s), ${charges} programme(s) chargé(s) · ${etat.rencontres.length} rencontre(s) jouée(s)`;
+  const cartes = { plaine: "la plaine", couloirs: "les couloirs", forteresse: "la forteresse" };
+  $("infos").textContent = `${etat.size} cases · ${cartes[etat.carte] || etat.carte} · ${etat.cycles} cycles · ${etat.joueurs.length} joueur(s), ${charges} programme(s) chargé(s) · ${etat.rencontres.length} rencontre(s) jouée(s)`;
   $("lien-spectateur").href = `./?t=${etat.code}`;
   $("finale").hidden = etat.phase !== "poule";
   $("reveler").hidden = etat.phase !== "finale";
@@ -108,6 +132,10 @@ function montrer() {
   $("podium").hidden = etat.phase !== "fini";
   const tbody = $("tbody"), pos = avant(tbody);
   rendreClassement(tbody, etat, null, "admin");
+  if (etat.phase === "poule") for (const tr of tbody.querySelectorAll("tr[data-id]")) {
+    const j = etat.joueurs.find((x) => x.id === tr.dataset.id);
+    tr.lastElementChild.insertAdjacentHTML("beforeend", ` <a href="#" data-retirer="${tr.dataset.id}" data-nom="${echap(j ? j.name : "")}" title="retirer ce joueur" style="margin-left:8px;color:var(--c2)">retirer</a>`);
+  }
   apres(tbody, pos);
   const finaux = new Set(etat.tableau.tours.flat().flatMap((r) => r.matchs));
   rendreRencontres($("rencontres"), etat, (r) => !finaux.has(r.matchs[0]), etat.code, true);

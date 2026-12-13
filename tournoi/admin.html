@@ -19,6 +19,7 @@
       <label>Mot de passe organisateur <input type="password" id="pass" required></label>
       <label>Nom <input id="nom" required maxlength="60" value="Tournoi"></label>
       <label>Mémoire <select id="taille"><option value="petite">petite · 64 cases</option><option value="moyenne" selected>moyenne · 128 cases</option><option value="grande">grande · 256 cases</option></select></label>
+      <label>Carte <select id="carte"><option value="plaine" selected>la plaine · sans mur</option><option value="couloirs">les couloirs · deux murs</option><option value="forteresse">la forteresse · une zone à tenir</option></select></label>
       <label>Cycles par match <input type="number" id="cycles" value="2000" min="100" max="100000"></label>
       <button type="submit" class="primaire">Créer</button>
     </form>
@@ -43,6 +44,8 @@
       <button type="button" id="projecteur">Mode projecteur</button>
       <button type="button" id="podium" hidden>Podium</button>
       <a id="lien-spectateur" href="./" target="_blank" style="align-self:center">page spectateur</a>
+      <button type="button" id="lien-orga">Copier le lien d'organisateur</button>
+      <button type="button" id="supprimer" style="margin-left:auto">Supprimer ce tournoi</button>
     </div>
     <div id="msg" class="message" hidden></div>
   </section>

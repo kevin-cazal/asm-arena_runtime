@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { assemble, AssembleError, tailleCode } from "../js/vm.js";
 import { jouer, rencontre, classement, premierTour, empreinte } from "../js/match.js";
+import { CARTES, optionsCarte } from "../js/cartes.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT || 8080);
@@ -59,7 +60,9 @@ function jouerMatch(t, x, y) {
   const m = { id: crypto.randomBytes(6).toString("hex"), x, y, seed: graine(), size: t.size, cycles: t.cycles,
               sourceX: jx.source, sourceY: jy.source, nameX: jx.name, nameY: jy.name,
               avatarX: empreinte(jx.source), avatarY: empreinte(jy.source), joue: new Date().toISOString() };
-  m.result = jouer({ a: { name: jx.name, source: jx.source }, b: { name: jy.name, source: jy.source }, size: t.size, cycles: t.cycles, seed: m.seed });
+  const oc = optionsCarte(t.carte || "plaine", t.size);
+  m.murs = oc.murs; m.zone = oc.zone; m.carte = oc.carte;
+  m.result = jouer({ a: { name: jx.name, source: jx.source }, b: { name: jy.name, source: jy.source }, size: t.size, cycles: t.cycles, seed: m.seed, murs: oc.murs, zone: oc.zone });
   t.matchs[m.id] = m;
   return m;
 }
@@ -104,7 +107,7 @@ function etatPublic(t, organisateur = false) {
   // pour l'organisateur : les matchs des tours encore cachés, à jouer devant la salle
   const caches = organisateur && t.tableau ? t.tableau.tours.slice(t.tableau.revele).map((tour) => tour.flatMap((r) => r.matchs)) : undefined;
   return {
-    code: t.code, name: t.name, size: t.size, cycles: t.cycles, phase: t.phase, cree: t.cree,
+    code: t.code, name: t.name, size: t.size, cycles: t.cycles, carte: t.carte || "plaine", phase: t.phase, cree: t.cree,
     joueurs: t.joueurs.map((j) => ({ id: j.id, name: j.name, programme: !!j.source, charge: j.charge || null, avatar: j.source ? empreinte(j.source) : null })),
     classement: classement(t.joueurs, t.rencontres),
     rencontres: t.rencontres,
@@ -157,9 +160,10 @@ async function api(req, res, url) {
       if (![64, 128, 256].includes(size)) return json(res, 400, { message: "Taille : 64, 128 ou 256 cases." });
       const cycles = Math.min(100000, Math.max(100, Number(corps.cycles) || 2000));
       const name = String(corps.name || "").trim().slice(0, 60) || "Tournoi";
-      const t = { code: nouveauCode(), name, size, cycles, phase: "poule", cree: new Date().toISOString(), adminToken: jeton(), joueurs: [], rencontres: [], matchs: {}, tableau: null };
+      const carte = CARTES[corps.carte] ? corps.carte : "plaine";
+      const t = { code: nouveauCode(), name, size, cycles, carte, phase: "poule", cree: new Date().toISOString(), adminToken: jeton(), joueurs: [], rencontres: [], matchs: {}, tableau: null };
       sauver(t);
-      return json(res, 201, { code: t.code, adminToken: t.adminToken, name, size, cycles });
+      return json(res, 201, { code: t.code, adminToken: t.adminToken, name, size, cycles, carte });
     }
     if (req.method === "GET") {
       if (!ADMIN_PASS || url.searchParams.get("adminPass") !== ADMIN_PASS) return json(res, 403, { message: "Mot de passe organisateur refusé." });
@@ -173,6 +177,23 @@ async function api(req, res, url) {
     const estAdmin = token === t.adminToken || (corps.adminToken && corps.adminToken === t.adminToken);
 
     if (parts.length === 2 && req.method === "GET") return json(res, 200, etatPublic(t, estAdmin));
+
+    // Supprimer le tournoi (l'organisateur).
+    if (parts.length === 2 && req.method === "DELETE") {
+      if (!estAdmin) return json(res, 403, { message: "Réservé à l'organisateur." });
+      fs.unlinkSync(fichier(t.code));
+      return json(res, 200, { ok: true });
+    }
+    // Retirer un joueur (l'organisateur) : ses rencontres partent avec lui, ses matchs restent rejouables.
+    if (parts[2] === "joueurs" && parts[3] && parts.length === 4 && req.method === "DELETE") {
+      if (!estAdmin) return json(res, 403, { message: "Réservé à l'organisateur." });
+      if (t.phase !== "poule") return json(res, 409, { message: "La finale a commencé : on ne retire plus personne." });
+      const avant = t.joueurs.length;
+      t.joueurs = t.joueurs.filter((j) => j.id !== parts[3]);
+      t.rencontres = t.rencontres.filter((r) => r.x !== parts[3] && r.y !== parts[3]);
+      sauver(t);
+      return json(res, 200, { ok: true, retire: avant !== t.joueurs.length });
+    }
 
     if (parts[2] === "joueurs" && parts.length === 3 && req.method === "POST") {
       if (t.phase !== "poule") return json(res, 409, { message: "Les inscriptions sont closes : la finale a commencé." });
@@ -196,7 +217,7 @@ async function api(req, res, url) {
         throw e;
       }
       if (programme.length === 0) return json(res, 400, { message: "Le programme est vide." });
-      if (tailleCode(programme) > t.size / 4) return json(res, 400, { message: `Le programme occupe ${tailleCode(programme)} cases ; ${t.size / 4} au plus dans une mémoire de ${t.size} cases.` });
+      if (tailleCode(programme) > t.size / 2) return json(res, 400, { message: `Le programme occupe ${tailleCode(programme)} cases ; ${t.size / 2} au plus dans une mémoire de ${t.size} cases.` });
       j.source = source; j.charge = new Date().toISOString();
       rejouerPoule(t, j.id); sauver(t);
       return json(res, 200, { ok: true, instructions: programme.length, cases: tailleCode(programme), classement: classement(t.joueurs, t.rencontres) });
@@ -240,7 +261,7 @@ async function api(req, res, url) {
     if (!m) return json(res, 404, { message: "Match inconnu." });
     if (!peutRejouer(t, m, token)) return json(res, 403, { message: "Ce match se rejoue à la fin du tournoi." });
     const { owners, ...result } = m.result;
-    return json(res, 200, { id: m.id, size: m.size, cycles: m.cycles, seed: m.seed, joue: m.joue,
+    return json(res, 200, { id: m.id, size: m.size, cycles: m.cycles, seed: m.seed, joue: m.joue, murs: m.murs || [], zone: m.zone || null, carte: m.carte || "plaine",
                             a: { name: m.nameX, source: m.sourceX, avatar: m.avatarX || empreinte(m.sourceX) },
                             b: { name: m.nameY, source: m.sourceY, avatar: m.avatarY || empreinte(m.sourceY) }, result });
   }

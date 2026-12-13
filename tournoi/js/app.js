@@ -5,6 +5,7 @@ import { toast, secouer, avant, apres, rouler, confettis, Sons, muet, boutonMuet
 import { Arena, assemble, AssembleError } from "../../js/vm.js";
 import { bot } from "../../js/bots.js";
 import { dessinerMemoire, COLORS } from "../../js/dessin.js";
+import { optionsCarte } from "../../js/cartes.js";
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -56,7 +57,8 @@ $("essayer").addEventListener("click", () => {
   if (!programme.length) { message($("msg-programme"), "Le programme est vide.", true); return; }
   message($("msg-programme"), "");
   const size = etat ? etat.size : 128, cycles = etat ? etat.cycles : 2000;
-  const a = new Arena({ memorySize: size, cycles, seed: Math.floor(Math.random() * 2 ** 31) });
+  const oc = optionsCarte(etat ? etat.carte : "plaine", size);
+  const a = new Arena({ memorySize: size, cycles, seed: Math.floor(Math.random() * 2 ** 31), murs: oc.murs, zone: oc.zone });
   a.spawn(1, programme, 0, session ? session.name : "toi");
   a.spawn(2, assemble(bot(2).source), size / 2, "bot 2");
   const canvas = $("mini"); canvas.height = (size / 16) * 40;
@@ -121,7 +123,8 @@ function montrer() {
   $("classement").hidden = !dedans; $("mes-rencontres").hidden = !dedans;
   if (!dedans) { $("phase").textContent = ""; $("qui").textContent = ""; return; }
   const moi = session ? etat.joueurs.find((j) => j.id === session.playerId) : null;
-  $("phase").textContent = `${etat.name} · ${etat.size} cases · ${etat.cycles} cycles · ${PHASES[etat.phase]}`;
+  const cartes = { plaine: "la plaine", couloirs: "les couloirs", forteresse: "la forteresse" };
+  $("phase").textContent = `${etat.name} · ${etat.size} cases · ${cartes[etat.carte] || ""} · ${etat.cycles} cycles · ${PHASES[etat.phase]}`;
   $("qui").textContent = spectateur ? "spectateur" : session.name;
   if (session) {
     if (!$("source").value) $("source").value = lire("tournoi.source." + session.code, "");

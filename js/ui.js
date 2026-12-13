@@ -7,6 +7,7 @@ import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
 import { Spectacle } from "./spectacle.js";
 import { Sons, Musique, muet, boutonMuet, toast, secouer } from "./juice.js";
+import { CARTES, carte as carteDe } from "./cartes.js";
 
 const NAMES = { 1: "toi", 2: "le bot" };
 const STORAGE = { code: "aa.code", bot: "aa.bot" };
@@ -23,12 +24,13 @@ let seed = 1;               // la graine du match en cours : « Rejouer » rejou
 let programme = null;
 // La durée du match et la taille de la mémoire : réglables par l'adresse (?cycles=1000,
 // ?memoire=petite) et par la plateforme (une étape).
-let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize;
+let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize, carte = "plaine";
 try {
   const q = new URLSearchParams(location.search);
   const c = Number(q.get("cycles"));
   if (c >= 10 && c <= 100000) cycles = Math.round(c);
   if (TAILLES[q.get("memoire")]) memoire = TAILLES[q.get("memoire")];
+  if (CARTES[q.get("carte")]) carte = q.get("carte");
 } catch { /* pas d'adresse : les réglages par défaut */ }
 
 const spectacle = new Spectacle(
@@ -75,7 +77,8 @@ function assembler() {
   return prog;
 }
 function fabrique() {
-  const a = new Arena({ cycles, seed, memorySize: memoire });
+  const c = carteDe(carte);
+  const a = new Arena({ cycles, seed, memorySize: memoire, murs: c.murs(memoire), zone: c.zone(memoire) });
   if (programme) a.spawn(1, programme, 0, NAMES[1]);
   const b = bot(botCourant);
   a.spawn(2, assemble(b.source), memoire / 2, b.name);
@@ -91,6 +94,7 @@ function reset(nouvelleGraine = true) {
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   $("hud-a").innerHTML = `<span style="color:${COLORS[1]}">${NAMES[1]}</span> <span class="n" id="n-a">0</span>`;
   $("hud-b").innerHTML = `<span class="n" id="n-b">0</span> <span style="color:${COLORS[2]}">${bot(botCourant).name}</span>`;
+  $("cycle").title = `${carteDe(carte).nom} · ${memoire} cases`;
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   dessiner();
 }
@@ -153,6 +157,7 @@ function reglerMatch(options) {
   let change = false;
   if (o.cycles >= 10 && o.cycles <= 100000 && Math.round(o.cycles) !== cycles) { cycles = Math.round(o.cycles); change = true; }
   if (TAILLES[o.memoire] && TAILLES[o.memoire] !== memoire) { memoire = TAILLES[o.memoire]; change = true; }
+  if (CARTES[o.carte] && o.carte !== carte) { carte = o.carte; change = true; }
   if (o.bot && bot(o.bot).id !== botCourant) { botCourant = bot(o.bot).id; $("bot").value = botCourant; ecrire(STORAGE.bot, botCourant); change = true; }
   if (change) reset(true);
 }

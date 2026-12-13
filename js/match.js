@@ -6,8 +6,8 @@ import { Arena, assemble } from "./vm.js";
 // Joue un match : `a` part de la case 0 (couleur 1), `b` du milieu (couleur 2).
 // Le résultat porte aussi la courbe des cases (tous les 200 cycles), le cycle du dernier
 // changement de tête (`decisif`, −1 s'il n'y en a pas eu) et la mémoire finale (`owners`).
-export function jouer({ a, b, size = 128, cycles = 2000, seed = 1 }, surCycle = null) {
-  const arena = new Arena({ memorySize: size, cycles, seed });
+export function jouer({ a, b, size = 128, cycles = 2000, seed = 1, murs = [], zone = null }, surCycle = null) {
+  const arena = new Arena({ memorySize: size, cycles, seed, murs, zone });
   arena.spawn(1, assemble(a.source), 0, a.name);
   arena.spawn(2, assemble(b.source), size / 2, b.name);
   const suivi = new Suivi(arena);

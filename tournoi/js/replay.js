@@ -26,7 +26,7 @@ const spectacle = new Spectacle(
   { sons, musique, noms: (c) => (c === 1 ? record.a.name : record.b.name) });
 
 function fabrique() {
-  const a = new Arena({ memorySize: record.size, cycles: record.cycles, seed: record.seed });
+  const a = new Arena({ memorySize: record.size, cycles: record.cycles, seed: record.seed, murs: record.murs || [], zone: record.zone || null });
   a.spawn(1, assemble(record.a.source), 0, record.a.name);
   a.spawn(2, assemble(record.b.source), record.size / 2, record.b.name);
   return a;
