@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territoire — organisateur</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="tournoi/tournoi.css">
+</head>
+<body>
+<header class="barre">
+  <span class="titre">Territoire · organisateur</span>
+  <span id="phase" class="phase"></span>
+</header>
+<main class="tournoi">
+  <section class="panneau" id="creer">
+    <h2>Créer un tournoi</h2>
+    <form class="formulaire" id="form-creer">
+      <label>Mot de passe organisateur <input type="password" id="pass" required></label>
+      <label>Nom <input id="nom" required maxlength="60" value="Tournoi"></label>
+      <label>Mémoire <select id="taille"><option value="petite">petite · 64 cases</option><option value="moyenne" selected>moyenne · 128 cases</option><option value="grande">grande · 256 cases</option></select></label>
+      <label>Cycles par match <input type="number" id="cycles" value="2000" min="100" max="100000"></label>
+      <button type="submit" class="primaire">Créer</button>
+    </form>
+    <div id="msg-creer" class="message erreur" hidden></div>
+    <div class="formulaire" style="margin-top:10px">
+      <label>Ou reprendre un tournoi <input class="code" id="code-reprise" placeholder="ABCD-1234"></label>
+      <label>Jeton d'organisateur (si créé ailleurs) <input id="jeton-reprise" placeholder="facultatif" autocomplete="off"></label>
+      <button type="button" id="reprendre">Reprendre</button>
+      <button type="button" id="lister">Mes tournois</button>
+    </div>
+    <div id="liste" class="rencontres" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panneau" id="tournoi" hidden>
+    <h2 id="titre-tournoi">Tournoi</h2>
+    <p>Code à donner aux participants : <span class="code-tournoi" id="code"></span></p>
+    <p class="phase" id="infos"></p>
+    <div class="formulaire">
+      <button type="button" class="primaire" id="finale">Clore les chargements et lancer la finale</button>
+      <button type="button" class="primaire" id="jouer-tour" hidden>Jouer ce tour devant la salle</button>
+      <button type="button" id="reveler" hidden>Révéler sans jouer</button>
+      <button type="button" id="projecteur">Mode projecteur</button>
+      <button type="button" id="podium" hidden>Podium</button>
+      <a id="lien-spectateur" href="./" target="_blank" style="align-self:center">page spectateur</a>
+    </div>
+    <div id="msg" class="message" hidden></div>
+  </section>
+
+  <section class="panneau" id="tableau" hidden>
+    <h2>Finale</h2>
+    <div class="tableau" id="tours"></div>
+  </section>
+
+  <section class="panneau" id="classement" hidden>
+    <h2>Poule</h2>
+    <table class="classement"><thead><tr><th>#</th><th>Nom</th><th>Programme</th><th>Points</th><th>Cases</th><th>Rencontres</th></tr></thead><tbody id="tbody"></tbody></table>
+    <div class="rencontres" id="rencontres" style="margin-top:10px"></div>
+  </section>
+</main>
+<script type="module" src="tournoi/js/admin.js"></script>
+</body>
+</html>

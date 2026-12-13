@@ -1,0 +1,170 @@
+// La page de l'arène : l'éditeur, la mémoire, les scores, les boutons. La machine est dans
+// vm.js, le spectacle (cases qui sautent, caméra, bandeau, écran de fin, sons) dans
+// spectacle.js, le même que le rejeu du tournoi.
+import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, tailleCode } from "./vm.js";
+import { BOTS, bot } from "./bots.js";
+import { install as installPlatform } from "./platform.js";
+import { COLORS } from "./dessin.js";
+import { Spectacle } from "./spectacle.js";
+import { Sons, Musique, muet, boutonMuet, toast, secouer } from "./juice.js";
+
+const NAMES = { 1: "toi", 2: "le bot" };
+const STORAGE = { code: "aa.code", bot: "aa.bot" };
+
+const $ = (id) => document.getElementById(id);
+const source = $("source"), lignes = $("lignes"), erreur = $("erreur"), jeton = $("jeton");
+const sons = new Sons();
+const musique = new Musique(sons);
+boutonMuet(document.querySelector(".barre"), sons);
+
+let timer = null;
+let botCourant = 1;
+let seed = 1;               // la graine du match en cours : « Rejouer » rejoue exactement le même
+let programme = null;
+// La durée du match et la taille de la mémoire : réglables par l'adresse (?cycles=1000,
+// ?memoire=petite) et par la plateforme (une étape).
+let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize;
+try {
+  const q = new URLSearchParams(location.search);
+  const c = Number(q.get("cycles"));
+  if (c >= 10 && c <= 100000) cycles = Math.round(c);
+  if (TAILLES[q.get("memoire")]) memoire = TAILLES[q.get("memoire")];
+} catch { /* pas d'adresse : les réglages par défaut */ }
+
+const spectacle = new Spectacle(
+  { canvas: $("grille"), zone: $("zone"), terr: $("terr"), terrA: $("terr-a"), terrB: $("terr-b"), front: $("front"), nA: null, nB: null, bandeau: $("bandeau"), etats: $("etats"), cycle: $("cycle") },
+  { sons, musique, noms: (c) => (c === 1 ? NAMES[1] : bot(botCourant).name),
+    // les libellés sous les registres tant que le programme n'y a pas écrit, pc et sr
+    regs: (p, arena) => p.regs.map((v, i) => `<span class="reg">r${i}=${v}${!p.written.has(i) && REGISTER_LABELS[i] ? `<small>${REGISTER_LABELS[i]}</small>` : ""}</span>`).join("")
+      + `<span class="reg">pc=${arena.pcOf(p)}<small>case ${p.pc}</small></span><span class="reg">sr=${p.flags.z ? "Z" : p.flags.n ? "N" : "–"}<small>${p.flags.z ? "zéro" : p.flags.n ? "négatif" : "état"}</small></span>` });
+
+// ─── Sauvegarde ────────────────────────────────────────────────────────────
+function lire(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
+function ecrire(k, v) { try { localStorage.setItem(k, v); } catch { /* navigation privée : tant pis */ } }
+
+// ─── Les bots ──────────────────────────────────────────────────────────────
+for (const b of BOTS) { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; $("bot").appendChild(o); }
+$("bot").value = botCourant = Number(lire(STORAGE.bot, "1"));
+$("bot").addEventListener("change", () => { botCourant = Number($("bot").value); ecrire(STORAGE.bot, botCourant); reset(true); });
+
+// ─── L'éditeur ─────────────────────────────────────────────────────────────
+source.value = lire(STORAGE.code, "");
+const eleve = () => (spectacle.arena ? spectacle.arena.procs[0] : null);
+function numeroter() {
+  const n = source.value.split("\n").length;
+  const p = eleve(), a = spectacle.arena;
+  const instr = p && a && p.color === 1 && p.state === "running" ? a.cells[p.pc] : null;
+  const pcLine = instr && typeof instr === "object" && instr.line ? instr.line : -1;
+  lignes.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i + 1 === pcLine ? "pc" : ""}">${i + 1}</span>`).join("\n");
+}
+source.addEventListener("input", () => { ecrire(STORAGE.code, source.value); numeroter(); });
+source.addEventListener("scroll", () => { lignes.scrollTop = source.scrollTop; });
+source.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") { e.preventDefault(); const s = source.selectionStart; source.setRangeText("  ", s, source.selectionEnd, "end"); }
+});
+function montrerErreur(msg) { erreur.textContent = msg; erreur.hidden = !msg; if (msg) { secouer($("assembler")); if (sons) sons.plantage(); } }
+
+// ─── La machine ────────────────────────────────────────────────────────────
+function assembler() {
+  montrerErreur("");
+  let prog;
+  try { prog = assemble(source.value); }
+  catch (e) { if (e instanceof AssembleError) { montrerErreur(`Ligne ${e.line} : ${e.message}`); return null; } throw e; }
+  if (prog.length === 0) { montrerErreur("Ton programme est vide : écris au moins une instruction."); return null; }
+  if (tailleCode(prog) > memoire / 2) { montrerErreur(`Ton programme occupe ${tailleCode(prog)} cases ; la moitié de la mémoire en a ${memoire / 2}.`); return null; }
+  return prog;
+}
+function fabrique() {
+  const a = new Arena({ cycles, seed, memorySize: memoire });
+  if (programme) a.spawn(1, programme, 0, NAMES[1]);
+  const b = bot(botCourant);
+  a.spawn(2, assemble(b.source), memoire / 2, b.name);
+  return a;
+}
+// `nouvelleGraine` : un nouveau match ; sinon le même match se rejoue (même graine).
+function reset(nouvelleGraine = true) {
+  arreter();
+  jeton.hidden = true;
+  programme = assembler();
+  if (nouvelleGraine) seed = Math.floor(Math.random() * 2 ** 31);   // hors du moteur : le match reste rejouable
+  spectacle.attacher(fabrique);
+  spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
+  $("hud-a").innerHTML = `<span style="color:${COLORS[1]}">${NAMES[1]}</span> <span class="n" id="n-a">0</span>`;
+  $("hud-b").innerHTML = `<span class="n" id="n-b">0</span> <span style="color:${COLORS[2]}">${bot(botCourant).name}</span>`;
+  spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
+  dessiner();
+}
+function dessiner() {
+  spectacle.dessiner();
+  const a = spectacle.arena;
+  $("traces").innerHTML = a.procs.map((p) => {
+    const items = p.trace.map((t, i) => `<li class="${i === p.trace.length - 1 ? "derniere" : ""}">${t.cycle} · case ${t.addr} · ${t.text}</li>`).join("");
+    return `<div><div style="color:${COLORS[p.color]}">${p.name}</div><ol>${items || "<li>—</li>"}</ol></div>`;
+  }).join("");
+  numeroter();
+}
+function pas() {
+  if (!programme) reset();
+  if (!programme) return;
+  const fini = spectacle.pas(); dessiner();
+  if (fini) finir();
+}
+function boucle() {
+  const fini = spectacle.image(Number($("vitesse").value)); dessiner();
+  if (fini) { arreter(); finir(); return; }
+  timer = requestAnimationFrame(boucle);
+}
+function lancer() {
+  sons.reveiller();
+  if (!programme || spectacle.arena.finished) reset(!programme);
+  if (!programme) return;
+  if (timer) { arreter(); sons.clic(); return; }
+  $("lancer").textContent = "Pause"; sons.depart(); musique.demarrer();
+  timer = requestAnimationFrame(boucle);
+}
+function arreter() { if (timer) cancelAnimationFrame(timer); timer = null; $("lancer").textContent = "Lancer"; musique.arreter(); }
+
+let voileFin = null;
+function finir() {
+  const a = spectacle.arena, w = a.winner();
+  window.dispatchEvent(new CustomEvent("aa:match", { detail: { bot: botCourant, winner: w, cycles, score: { 1: a.finalScore(1), 2: a.finalScore(2) } } }));
+  const boutons = [];
+  if (spectacle.decisif > 100) boutons.push({ id: "decisif", label: "Revoir le moment décisif", primaire: true, action: (v) => { v.fermer(); voileFin = null; spectacle.revoirDecisif(); dessiner(); lancer(); } });
+  boutons.push({ id: "rejouer", label: "Rejouer ce match", action: (v) => { v.fermer(); voileFin = null; reset(false); lancer(); } });
+  boutons.push({ id: "feuille", label: "Feuille de match", action: () => spectacle.telecharger(`Feuille de match — toi contre ${bot(botCourant).name}`, `feuille-bot-${botCourant}.txt`) });
+  boutons.push({ id: "fermer", label: "Retour au code", action: (v) => { v.fermer(); voileFin = null; source.focus(); } });
+  voileFin = spectacle.terminer({ boutons, extra: jeton.hidden ? "" : `<div class="jeton">${jeton.innerHTML}</div>` });
+}
+
+$("assembler").addEventListener("click", () => { reset(true); if (programme) toast(`Programme assemblé : ${programme.length} instructions.`, "succes", 1800); });
+$("reset").addEventListener("click", () => { reset(true); sons.clic(); });
+$("pas").addEventListener("click", pas);
+$("lancer").addEventListener("click", lancer);
+$("son").addEventListener("click", () => { const coupe = sons.basculer(); $("son").textContent = coupe ? "son : coupé" : "son : actif"; if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
+$("son").textContent = sons.coupe ? "son : coupé" : "son : actif";
+document.addEventListener("keydown", (e) => {
+  if (e.target === source || e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); lancer(); }
+});
+
+// Ce que la plateforme peut régler, étape par étape (platform.js, l'adaptateur).
+function reglerMatch(options) {
+  const o = options || {};
+  let change = false;
+  if (o.cycles >= 10 && o.cycles <= 100000 && Math.round(o.cycles) !== cycles) { cycles = Math.round(o.cycles); change = true; }
+  if (TAILLES[o.memoire] && TAILLES[o.memoire] !== memoire) { memoire = TAILLES[o.memoire]; change = true; }
+  if (o.bot && bot(o.bot).id !== botCourant) { botCourant = bot(o.bot).id; $("bot").value = botCourant; ecrire(STORAGE.bot, botCourant); change = true; }
+  if (change) reset(true);
+}
+
+// ─── La plateforme ─────────────────────────────────────────────────────────
+installPlatform(reglerMatch, (b, code, err) => {
+  jeton.innerHTML = code
+    ? `<strong>Bot ${b} battu. Ton code de validation :</strong><br><code>${code}</code><div>Il est recopié dans la case de l'étape, sur la page de l'atelier : il te reste à valider.</div>`
+    : `Bot ${b} battu, mais le code de validation ne peut pas être calculé ici (${err}).`;
+  jeton.hidden = false;
+  // l'écran de fin est peut-être déjà ouvert : le code s'y ajoute
+  if (voileFin && !voileFin.querySelector(".jeton")) voileFin.querySelector(".score-fin").insertAdjacentHTML("afterend", `<div class="jeton">${jeton.innerHTML}</div>`);
+});
+
+reset(true);

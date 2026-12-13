@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territoire — tournoi</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="tournoi/tournoi.css">
+</head>
+<body>
+<header class="barre">
+  <span class="titre">Territoire · tournoi</span>
+  <span id="phase" class="phase"></span>
+  <span class="compteur" id="qui"></span>
+</header>
+<main class="tournoi">
+  <section class="panneau" id="entree">
+    <h2>Rejoindre un tournoi</h2>
+    <form class="formulaire" id="form-entree">
+      <label>Code du tournoi <input class="code" id="code" required placeholder="ABCD-1234" autocomplete="off"></label>
+      <label>Ton nom <input id="nom" required minlength="2" maxlength="30" autocomplete="off"></label>
+      <button type="submit" class="primaire">Entrer</button>
+    </form>
+    <div id="msg-entree" class="message erreur" hidden></div>
+  </section>
+
+  <section class="panneau" id="programme" hidden>
+    <h2>Ton programme</h2>
+    <textarea class="programme" id="source" spellcheck="false" autocapitalize="off" placeholder="Colle ici le programme écrit dans l'arène."></textarea>
+    <div class="formulaire" style="margin-top:8px">
+      <button type="button" class="primaire" id="charger">Charger mon programme</button>
+      <button type="button" id="essayer">Essayer contre le bot 2</button>
+      <span class="phase" id="etat-programme"></span>
+    </div>
+    <div id="msg-programme" class="message" hidden></div>
+    <div id="essai" class="mini" hidden><canvas id="mini" width="640" height="320"></canvas><div id="essai-texte" class="phase"></div></div>
+  </section>
+
+  <section class="panneau" id="classement" hidden>
+    <h2>Classement</h2>
+    <table class="classement"><thead><tr><th>#</th><th>Nom</th><th>Points</th><th>Cases</th><th>Rencontres</th><th>Gagnées</th></tr></thead><tbody id="tbody"></tbody></table>
+  </section>
+
+  <section class="panneau" id="tableau" hidden>
+    <h2>Finale</h2>
+    <div class="tableau" id="tours"></div>
+  </section>
+
+  <section class="panneau" id="mes-rencontres" hidden>
+    <h2>Tes rencontres</h2>
+    <div id="chaleur" class="chaleur" hidden><canvas id="chaleur-canvas" width="256" height="128"></canvas><div class="phase" id="chaleur-texte">Où ton programme peint, sur toutes tes rencontres : plus une case est claire, plus souvent elle est à toi à la fin du match. Passe la souris sur une rencontre pour voir celle-là.</div></div>
+    <div class="rencontres" id="rencontres"></div>
+  </section>
+</main>
+<script type="module" src="tournoi/js/app.js"></script>
+</body>
+</html>

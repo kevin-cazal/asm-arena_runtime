@@ -1,0 +1,238 @@
+// Le spectacle d'un match, partagé par l'arène de l'atelier (js/ui.js) et le rejeu du
+// tournoi (tournoi/js/replay.js) : les cases qui sautent, la caméra, la traînée, le
+// ralenti du moment décisif et de la fin, le bandeau de commentaires, la barre de
+// territoire, l'écran de fin avec les statistiques et la feuille de match, les sons.
+//
+// La page fournit les éléments (canvas, zone, barre, bandeau, états) et une fabrique qui
+// construit le match (une Arena avec ses deux programmes) ; le spectacle fait le reste.
+import { Suivi } from "./match.js";
+import { dessinerMemoire, statut, centreCase, COLORS } from "./dessin.js";
+import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement } from "./juice.js";
+
+const echap = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+export class Spectacle {
+  // el : { canvas, zone, terr, terrA, terrB, front, nA, nB, bandeau, etats, cycle }
+  // options : { noms(c), avatars(c) -> html, sons, musique, regs(p, arena) -> html, cols }
+  constructor(el, options = {}) {
+    this.el = el; this.o = options;
+    this.cols = options.cols || 16;
+    this.sons = options.sons || null; this.musique = options.musique || null;
+    this.fx = { pops: new Map(), maintenant: 0, trainee: true };
+    this.particules = new Particules();
+    this.barres = { 1: new Glisse(0, 0.2), 2: new Glisse(0, 0.2) };
+    this.nombres = { 1: new Glisse(0, 0.25), 2: new Glisse(0, 0.25) };
+    this.arena = null; this.fabrique = null;
+  }
+
+  nom(c) { return this.o.noms ? this.o.noms(c) : (c === 1 ? "toi" : "le bot"); }
+
+  // Un passage à blanc, sans écran : où bascule le match.
+  reperer() {
+    const a = this.fabrique(); const s = new Suivi(a);
+    while (!a.finished) { a.step(); s.cycle(); }
+    return s.bilan();
+  }
+
+  // Un nouveau match depuis la fabrique, avancé sans écran jusqu'au cycle `jusquA`.
+  attacher(fabrique, jusquA = 0) {
+    this.fabrique = fabrique;
+    this.decisif = this.reperer().decisif;
+    this.arena = fabrique();
+    this.suivi = new Suivi(this.arena);
+    const g = this.el.canvas;
+    g.height = (this.arena.size / this.cols) * (g.width / this.cols);
+    while (this.arena.cycle < jusquA && !this.arena.finished) { this.arena.step(); this.suivi.cycle(); }
+    this.ownerAvant = Uint8Array.from(this.arena.owner);
+    this.vuEvents = this.arena.events.length; this.fini = false; this.fx.pops.clear(); this.particules.liste = [];
+    this.acc = 0; this.ralenti = null; this.ralentiDecisifFait = jusquA > 0; this.lignes = []; this.derniereTete = this.suivi.tete; this.battementT = 0;
+    this.cligne50 = { 1: this.arena.score(1) > this.arena.size / 2, 2: this.arena.score(2) > this.arena.size / 2 };
+    if (this.el.bandeau) this.el.bandeau.innerHTML = "";
+    if (jusquA) this.commenter(`reprise au cycle ${this.arena.cycle}, cent cycles avant le moment décisif`);
+    for (const c of [1, 2]) { this.barres[c].v = this.barres[c].cible = this.arena.score(c); this.nombres[c].v = this.nombres[c].cible = this.arena.score(c); }
+    this.dessiner();
+    return this.arena;
+  }
+
+  commenter(texte) {
+    this.lignes.push({ cycle: this.arena.cycle, texte });
+    const b = this.el.bandeau; if (!b) return;
+    b.insertAdjacentHTML("beforeend", `<div class="ligne"><span class="c">cycle ${this.arena.cycle}</span>${echap(texte)}</div>`);
+    while (b.children.length > 3) b.firstElementChild.remove();
+  }
+  banniere(texte, classe = "") {
+    if (muet.actif && classe !== "fin") return;
+    const el = document.createElement("div"); el.className = "banniere " + classe; el.textContent = texte;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 2100);
+  }
+  zoomCase(cell, force = 1.6) {
+    const rows = this.arena.size / this.cols;
+    zoomSur(this.el.zone, ((cell % this.cols) + 0.5) / this.cols, (Math.floor(cell / this.cols) + 0.5) / rows, force);
+  }
+  pointCanvas(cell) {
+    const g = this.el.canvas, rows = this.arena.size / this.cols;
+    return [((cell % this.cols) + 0.5) * (g.width / this.cols), (Math.floor(cell / this.cols) + 0.5) * (g.height / rows)];
+  }
+
+  // Après des cycles : les cases écrites, les événements, la tête.
+  reagir() {
+    const a = this.arena, g = this.el.canvas, zone = this.el.zone, s = this.sons;
+    for (let i = 0; i < a.size; i++) {
+      if (a.owner[i] !== this.ownerAvant[i]) { this.fx.pops.set(i, performance.now()); if (s) s.peinture(a.owner[i]); this.ownerAvant[i] = a.owner[i]; }
+    }
+    for (; this.vuEvents < a.events.length; this.vuEvents++) {
+      const e = a.events[this.vuEvents];
+      const proc = a.procs.find((p) => p.color === e.color);
+      const couleur = COLORS[e.color], qui = this.nom(e.color);
+      const cell = proc ? proc.pc : 0;
+      const c = centreCase(g, a, cell, this.cols);
+      if (e.kind === "crash") {
+        if (!muet.actif) { secouer(zone, 1.4); flash(zone, "flash"); }
+        if (s) s.plantage(); if (this.musique && this.suivi.tete === e.color) this.musique.taire(1000);
+        tampon("PLANTÉ", c.x, c.y, "#e14b4b"); this.zoomCase(cell, 1.6);
+        this.particules.eclat(...this.pointCanvas(cell), couleur, 26, 7);
+        this.commenter(`${qui} plante : ${e.detail}`);
+      } else if (e.kind === "respawn") {
+        tampon("REDÉMARRE", c.x, c.y, couleur); if (!muet.actif) flash(zone, "flashbleu");
+        this.commenter(`${qui} redémarre avec son code d'origine`);
+      } else if (e.kind === "fork") {
+        const clone = a.team(e.color).at(-1), cc = clone ? clone.pc : cell;
+        const p = centreCase(g, a, cc, this.cols);
+        tampon("CLONE", p.x, p.y, couleur); if (s) s.clone(); if (!muet.actif) secouer(zone, 0.5);
+        this.zoomCase(cc, 1.4); this.particules.eclat(...this.pointCanvas(cc), couleur, 30, 8);
+        this.commenter(`${qui} a un clone : les deux exécutent le même code`);
+      } else if (e.kind === "fork-refused") {
+        tampon("CLONE REFUSÉ", c.x, c.y, "#9aa5c1"); this.commenter(`${qui} demande un clone de trop : refusé`);
+      } else if (e.kind === "syscall") {
+        if (s) s.appel();
+        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE" };
+        tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
+        if (e.detail === "memset") this.zoomCase(cell, 1.3);
+        this.commenter(`${qui} appelle ${e.detail} : bloqué pendant l'appel`);
+      } else if (e.kind === "faulty") {
+        this.commenter(`${qui} n'a jamais atteint STP : fautif, ses cases ne comptent pas`);
+      }
+    }
+    if (this.suivi.tete !== this.derniereTete && this.suivi.tete !== 0) {
+      this.derniereTete = this.suivi.tete;
+      this.commenter(`${this.nom(this.suivi.tete)} prend la tête`);
+      if (a.cycle > 1) { this.banniere("PRISE DE TÊTE"); if (s) s.clone(); }
+    }
+    for (const c of [1, 2]) {
+      const passe = a.score(c) > a.size / 2;
+      if (passe && !this.cligne50[c]) { const b = this.el.terr; if (b) { b.classList.remove("cligne"); void b.offsetWidth; b.classList.add("cligne"); } this.commenter(`${this.nom(c)} dépasse la moitié de la mémoire`); }
+      this.cligne50[c] = passe;
+    }
+  }
+
+  regs(p) {
+    if (this.o.regs) return this.o.regs(p, this.arena);
+    return p.regs.map((v, i) => `<span class="reg">r${i}=${v}</span>`).join("") + `<span class="reg">pc=${this.arena.pcOf(p)}</span><span class="reg">sr=${p.flags.z ? "Z" : p.flags.n ? "N" : "–"}</span>`;
+  }
+
+  dessiner() {
+    const a = this.arena, el = this.el;
+    this.fx.maintenant = performance.now(); this.fx.trainee = !muet.actif;
+    dessinerMemoire(el.canvas, a, this.cols, this.fx);
+    if (!muet.actif) this.particules.dessiner(el.canvas.getContext("2d"));
+    if (el.cycle) el.cycle.textContent = `cycle ${a.cycle} / ${a.opt.cycles}${this.ralenti ? " · ralenti" : ""}`;
+    const s1 = a.score(1), s2 = a.score(2);
+    const f1 = a.finished && a.finalScore(1) === 0 && s1 > 0, f2 = a.finished && a.finalScore(2) === 0 && s2 > 0;
+    this.barres[1].vers(f1 ? 0 : s1); this.barres[2].vers(f2 ? 0 : s2); this.nombres[1].vers(f1 ? 0 : s1); this.nombres[2].vers(f2 ? 0 : s2);
+    const pa = (100 * this.barres[1].lire()) / a.size, pb = (100 * this.barres[2].lire()) / a.size;
+    if (el.terrA) { el.terrA.style.width = pa + "%"; el.terrB.style.width = pb + "%"; el.front.style.left = `calc(${pa}% - 1px)`; }
+    if (el.nA) { el.nA.textContent = f1 ? `${s1} → 0` : Math.round(this.nombres[1].lire()); el.nB.textContent = f2 ? `${s2} → 0` : Math.round(this.nombres[2].lire()); }
+    if (el.etats) el.etats.innerHTML = a.procs.map((p) => {
+      const cls = p.state === "crashed" || p.state === "dead" ? "touche" : p.state === "blocked" ? "bloque" : "";
+      return `<div class="etat ${cls}" style="border-left-color:${COLORS[p.color]}"><div class="nom">${echap(p.name)}</div><div class="regs">${this.regs(p)}</div><div class="statut ${p.state === "faulty" ? "fautif" : ""}">${statut(p, a)}</div></div>`;
+    }).join("");
+  }
+
+  // Combien de cycles par image, pour une vitesse en cycles par seconde : le ralenti du
+  // moment décisif (÷ 5 pendant 2 s) et des 60 derniers cycles (battement qui accélère).
+  cyclesParImage(vitesse) {
+    const a = this.arena, reste = a.opt.cycles - a.cycle;
+    let facteur = 1;
+    if (!muet.actif) {
+      if (this.ralenti && performance.now() < this.ralenti.jusque) facteur = this.ralenti.facteur;
+      else if (this.ralenti) this.ralenti = null;
+      if (!this.ralenti && this.decisif > 0 && a.cycle >= this.decisif - 25 && a.cycle < this.decisif + 5 && !this.ralentiDecisifFait) {
+        this.ralentiDecisifFait = true; this.ralenti = { jusque: performance.now() + 2000, facteur: 0.2 };
+        this.banniere("MOMENT DÉCISIF"); this.commenter("moment décisif : le dernier changement de tête du match");
+      }
+      if (reste <= 60) {
+        facteur = Math.min(facteur, 0.3); this.ralenti = this.ralenti || { jusque: performance.now() + 9000, facteur: 0.3 };
+        const periode = 200 + reste * 12;
+        if (performance.now() - this.battementT > periode) { this.battementT = performance.now(); battement(this.sons, 1 + (60 - reste) / 60); }
+      }
+    }
+    return (vitesse / 60) * facteur;
+  }
+
+  // Avance le match d'une image à la vitesse donnée ; renvoie vrai quand le match est fini.
+  image(vitesse) {
+    this.acc += this.cyclesParImage(vitesse);
+    while (this.acc >= 1 && !this.arena.finished) { this.arena.step(); this.suivi.cycle(); this.acc -= 1; }
+    if (this.musique) this.musique.progres = this.arena.cycle / this.arena.opt.cycles;
+    this.reagir(); this.dessiner();
+    return this.arena.finished;
+  }
+  pas() {
+    if (this.arena.finished) return true;
+    this.arena.step(); this.suivi.cycle(); this.reagir(); this.dessiner();
+    return this.arena.finished;
+  }
+  // Les glissements continuent quelques images après l'arrêt.
+  finirDessin() { let n = 0; const t = () => { this.dessiner(); if (n++ < 60) requestAnimationFrame(t); }; t(); }
+
+  feuille(titre) {
+    const a = this.arena;
+    const corps = this.lignes.map((l) => `cycle ${String(l.cycle).padStart(4)} · ${l.texte}`);
+    const pied = ["", `Résultat : ${a.finalScore(1)} – ${a.finalScore(2)} cases`, `Plantages : ${this.nom(1)} ${a.team(1).reduce((n, p) => n + p.crashes, 0)}, ${this.nom(2)} ${a.team(2).reduce((n, p) => n + p.crashes, 0)}`];
+    return [titre, `${a.size} cases · ${a.opt.cycles} cycles`, "", ...corps, ...pied].join("\n");
+  }
+
+  // L'écran de fin : le vainqueur, le score, la carte des statistiques, la feuille, les boutons.
+  // `boutons` : [{ id, label, primaire, action }] ; `extra` : du HTML sous le score ; renvoie le voile.
+  terminer({ titre = "fin du match", boutons = [], extra = "", avatars = null } = {}) {
+    if (this.fini) return null;
+    this.fini = true;
+    const a = this.arena, s = this.sons;
+    this.finirDessin();
+    this.banniere("FIN", "fin"); if (this.musique) this.musique.final();
+    const w = a.winner(), fa = a.finalScore(1), fb = a.finalScore(2);
+    this.commenter(`fin du match : ${fa} – ${fb}${w ? `, ${this.nom(w)} gagne` : ", égalité"}`);
+    const fautifs = [1, 2].filter((c) => a.team(c).some((p) => p.state === "faulty")).map((c) => this.nom(c));
+    const sys = (c) => a.events.filter((e) => e.kind === "syscall" && e.color === c).length;
+    const crash = (c) => a.team(c).reduce((n, p) => n + p.crashes, 0);
+    const voile = document.createElement("div");
+    voile.className = "voile";
+    voile.innerHTML = `<div class="fin"><div class="titre-fin">${echap(titre)} · ${a.cycle} cycles</div>` +
+      (w ? `<div class="gagnant" style="color:${COLORS[w]};text-shadow:0 0 30px ${COLORS[w]}">${avatars ? avatars(w) : ""}${echap(this.nom(w))}</div><div class="titre-fin">gagne</div>` : `<div class="gagnant" style="color:#ffcd75">Égalité</div>`) +
+      `<div class="score-fin"><span style="color:${COLORS[1]}">${fa}</span> – <span style="color:${COLORS[2]}">${fb}</span> cases</div>` +
+      (fautifs.length ? `<div class="fautif">fautif, pas de STP : ${fautifs.map(echap).join(", ")}</div>` : "") + extra +
+      `<div class="stats">` +
+        `<div class="stat"><b>plantages</b><span><span style="color:${COLORS[1]}">${crash(1)}</span> · <span style="color:${COLORS[2]}">${crash(2)}</span></span></div>` +
+        `<div class="stat"><b>appels système</b><span><span style="color:${COLORS[1]}">${sys(1)}</span> · <span style="color:${COLORS[2]}">${sys(2)}</span></span></div>` +
+        `<div class="stat"><b>moment décisif</b><span>${this.decisif > 0 ? `cycle ${this.decisif}` : "aucun changement de tête"}</span></div>` +
+        `<div class="stat"><b>changements de tête</b><span>${this.suivi.bascules.length}</span></div>` +
+        `<div class="courbe"><b style="font:500 .74rem var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em">cases au fil des cycles</b>${sparkline(this.suivi.courbe, [COLORS[1], COLORS[2]], 480, 80, a.size)}</div>` +
+        `<div class="feuille">${this.lignes.map((l) => `cycle ${l.cycle} · ${echap(l.texte)}`).join("<br>")}</div>` +
+      `</div><div class="boutons">${boutons.map((b) => `<button type="button" ${b.primaire ? 'class="primaire"' : ""} data-b="${b.id}">${echap(b.label)}</button>`).join("")}</div></div>`;
+    document.body.appendChild(voile);
+    setTimeout(() => { if (w && !muet.actif) confettis([COLORS[w], "#ffcd75", "#f4f4f4"]); if (s) { if (w) s.victoire(); else s.fin(); } }, 350);
+    voile.fermer = () => { voile.classList.add("sortie"); setTimeout(() => voile.remove(), 400); };
+    for (const b of boutons) voile.querySelector(`[data-b="${b.id}"]`).addEventListener("click", () => b.action(voile));
+    return voile;
+  }
+
+  // Reprend le match cent cycles avant le moment décisif, au ralenti.
+  revoirDecisif() {
+    this.attacher(this.fabrique, Math.max(0, this.decisif - 100));
+    this.ralenti = { jusque: performance.now() + 6000, facteur: 0.2 };
+  }
+  telecharger(titre, nomFichier) {
+    const blob = new Blob([this.feuille(titre)], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomFichier; a.click();
+  }
+}

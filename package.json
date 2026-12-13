@@ -1,0 +1,11 @@
+{
+  "name": "asm-arena-runtime",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Territoire : deux programmes en assembleur peignent la même mémoire — le runtime de l'atelier ASM",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 -m http.server 8090"
+  }
+}

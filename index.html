@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territoire — l'arène</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/juice.css">
+</head>
+<body>
+<header class="barre">
+  <span class="titre">Territoire</span>
+  <label>Adversaire <select id="bot"></select></label>
+  <button id="assembler" type="button">Assembler</button>
+  <button id="lancer" type="button" class="primaire">Lancer</button>
+  <button id="pas" type="button">Pas à pas</button>
+  <button id="reset" type="button">Réinitialiser</button>
+  <label>Vitesse <input id="vitesse" type="range" min="1" max="200" value="30"></label>
+  <button id="son" type="button" class="son">son : coupé</button>
+  <span id="cycle" class="compteur">cycle 0 / 2000</span>
+</header>
+
+<main>
+  <section class="panneau editeur">
+    <h2>Ton programme</h2>
+    <div class="code">
+      <pre id="lignes" aria-hidden="true"></pre>
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Ton programme"></textarea>
+    </div>
+    <div id="erreur" class="erreur" hidden></div>
+    <div id="jeton" class="jeton" hidden></div>
+  </section>
+
+  <section class="panneau arene grand" id="zone">
+    <h2>La mémoire</h2>
+    <div class="hud">
+      <div class="noms"><span id="hud-a"></span><span id="hud-b"></span></div>
+      <div class="barre-terr" id="terr"><div class="a" id="terr-a"></div><div class="b" id="terr-b"></div><div class="front" id="front"></div></div>
+    </div>
+    <canvas id="grille" width="960" height="480" aria-label="La mémoire, 16 cases par ligne"></canvas>
+    <div id="bandeau"></div>
+    <div id="etats" class="etats"></div>
+  </section>
+
+  <section class="panneau trace">
+    <h2>Dernières instructions</h2>
+    <div id="traces"></div>
+  </section>
+</main>
+
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>

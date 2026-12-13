@@ -1,0 +1,170 @@
+# Territoire — runtime de l'atelier ASM
+
+Deux programmes en assembleur dans la même mémoire. Chaque case prend la couleur du programme qui
+y a écrit en dernier. À la fin du match, celui qui a le plus de cases gagne. L'élève écrit le
+programme de la couleur bleue et affronte un bot.
+
+**Ce dépôt ne contient pas le sujet de l'atelier** : la page, c'est l'éditeur, la mémoire et les
+scores. Le texte des étapes et leur validation sont l'affaire de la plateforme d'atelier
+(`ctfd-workshop-platform`, `docs/RUNTIME_PROTOCOL.md`).
+
+État : **début de chantier** (8 décembre 2026). La machine, les trois bots et la page tournent ;
+rien n'est encore réglé pour des élèves.
+
+## La machine
+
+| Ce que l'élève voit | Ce que c'est |
+|---|---|
+| 128 cases, 16 par ligne | une mémoire circulaire ; une case contient un nombre ou une instruction |
+| la couleur d'une case | le programme qui y a écrit en dernier |
+| le point sur une case | le départ d'un programme ; les adresses `@N` se comptent depuis là |
+| `r0` à `r3` | quatre registres par programme. Au départ (et après un redémarrage) : `r0` = la couleur, `r1` = la taille du programme, donc la première case libre, `r2` = l'adresse de départ, `r3` = 0. Le panneau garde le libellé d'un registre tant que le programme n'y a pas écrit. |
+| `pc` | le compteur ordinal, un registre de plus : l'adresse de l'instruction en cours, comptée depuis le départ. `SET r1 pc` le lit, `SET pc r1` saute à cette adresse. |
+| `sr` | le registre d'état : Z quand le dernier résultat vaut 0, N quand il est négatif. Posé par `CMP`, `INC`, `DEC`, `ADD`, `SUB` ; lu par `JZ`, `JNZ`, `JLT`, `JGE`. Affiché, pas accessible par `SET`. |
+| le cadre blanc | l'instruction en cours de chaque programme |
+| « planté, redémarre dans N cycles » | le programme a exécuté une case qui n'est pas une instruction ; il repart de son départ, avec son code d'origine |
+| « fautif : pas de STP » | à la fin du match, le programme était encore en cours ou planté : ses cases ne comptent pas, son score est 0 |
+
+Un cycle : chaque programme exécute une instruction, à tour de rôle. Un match dure 2000 cycles
+par défaut ; `?cycles=1000` dans l'adresse, ou l'étape de la plateforme, le règlent.
+
+### Instructions
+
+Une instruction = un cycle, pour l'instant. La table de référence (Kevin, 10/12/2026 : elle est
+montrée dans la conversation à chaque changement d'instruction). ISZ et ISN ont disparu le
+10/12 au profit de CMP et des sauts conditionnels.
+
+| Instruction | Paramètres | Cycles | Description |
+|---|---|---|---|
+| `SET dst src` | `dst` : `rN`, `@N` ou `pc` ; `src` : `rN`, `@N`, `#N` ou `pc` | 1 | copie `src` dans `dst` ; `SET pc …` saute à cette adresse |
+| `INC r` | `rN` | 1 | `r` = `r` + 1 |
+| `DEC r` | `rN` | 1 | `r` = `r` − 1 |
+| `ADD r x` | `rN` ; `rN` ou `#N` | 1 | `r` = `r` + `x` |
+| `SUB r x` | `rN` ; `rN` ou `#N` | 1 | `r` = `r` − `x` |
+| `CMP a b` | `rN` ; `rN` ou `#N` | 1 | pose `sr` sur a − b sans rien changer : Z si égaux, N si a < b |
+| `JMP cible` | une étiquette (`boucle`) ou `+N` / `-N` | 1 | saute à la cible |
+| `JZ cible` | étiquette ou décalage | 1 | saute si `sr` a Z (le dernier résultat vaut 0) |
+| `JNZ cible` | étiquette ou décalage | 1 | saute si `sr` n'a pas Z |
+| `JLT cible` | étiquette ou décalage | 1 | saute si `sr` a N (le dernier résultat est négatif) |
+| `JGE cible` | étiquette ou décalage | 1 | saute si `sr` n'a pas N |
+| `ST rX rY` | `rN`, `rN` | 1 | écrit `rX` à l'adresse `rY` (depuis le départ) : la case prend la couleur |
+| `LD rX rY` | `rN`, `rN` | 1 | lit la case d'adresse `rY` dans `rX` ; une instruction se lit 0 |
+| `STP` | — | 1 | arrête le programme ; ses cases restent |
+| `SYS random` | — (résultat dans `r3`) | 4 | bloque le programme 4 cycles, puis `r3` reçoit un nombre de 0 à taille − 1 ; l'arène dit « aléatoire » |
+| `SYS fork` | — (`r3` reçoit 1 dans l'original, 0 dans le clone, −1 si refusé) | 20 | bloque 20 cycles, puis un clone exécute le même code à partir de l'instruction suivante ; 4 programmes par couleur au plus ; l'arène dit « clone » |
+| `SYS memset` | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
+
+Un appel système bloque le programme qui l'appelle : il n'exécute rien et ne peint rien
+pendant ce temps, les autres continuent ; son effet arrive à la fin du blocage. `SYS random`
+tire ses nombres d'un générateur à graine (`seed` dans les options de l'arène, tirée par la page
+à chaque match) : un match est rejouable. Un clone qui plante meurt sans redémarrer ; un clone
+encore en cours à la fin du match rend sa couleur fautive.
+
+Opérandes : `r0` registre, `#5` valeur, `@3` adresse depuis le départ, `pc`. Les commentaires
+commencent par `;`. Un programme qui fait le tour de la mémoire finit par écraser son propre code.
+
+Bot 3 (« le rouleau ») ne s'arrête jamais : avec la règle « pas de STP = fautif » il perd toujours,
+et il repeint les cases d'un élève qui s'est arrêté. Il est en attente d'une décision (10/12/2026).
+
+À venir (partie 2 du sujet) : `SYS` et ses appels (`random` → « aléatoire », `fork` → « clone »,
+`memset` → « remplissage »), les murs, les cartes.
+
+## Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `index.html`, `css/style.css` | la page : éditeur, mémoire, scores, dernières instructions |
+| `js/vm.js` | l'assembleur, la machine, l'ordonnanceur, les plantages ; sans dépendance |
+| `js/bots.js` | les trois bots de la partie 1 |
+| `js/ui.js` | l'éditeur, les boutons, la sauvegarde du code (`localStorage`, clés `aa.*`) ; le spectacle vient de `spectacle.js` |
+| `js/dessin.js`, `js/spectacle.js`, `js/juice.js`, `css/juice.css` | le dessin de la mémoire et tout le spectacle d'un match (cases qui sautent, caméra, bandeau, barre de territoire, écran de fin, sons, mode muet) : partagés avec le tournoi |
+| `js/match.js` | un match sans écran, le suivi (moment décisif, courbe), les rencontres, le classement, le tableau, les visages |
+| `js/platform.js` | le code de validation `arene{…}` pour la plateforme |
+| `tests/vm.test.js` | `npm test` : la machine, les bots, un programme de référence qui bat chaque bot |
+
+Pas de construction : des modules ES servis tels quels.
+
+```sh
+npm test                 # node --test
+python3 -m http.server 8090   # puis http://localhost:8090/
+```
+
+## Intégration dans la plateforme
+
+Servi sous `/runtime/asm-arena/<version>/`. L'adaptateur règle le match de l'étape en cours avec
+`window.AsmArena.setMatch({cycles, bot})` (`runtime.params.steps` dans `subject.yaml`). Quand
+l'élève gagne contre le bot n et que la plateforme a confié son secret (`window.AsmArena.setSecret`), la page affiche
+`arene{12 hex}` = HMAC-SHA256(secret, `asm-arena:<n>`) et émet l'événement `aa:jeton` ; le même
+schéma que voxel-world, à déclarer dans `TOKEN_SCHEMES` de `tools/sync_subject.py` et dans un
+adaptateur `adapters/asm-arena.js`. Le code de l'élève tourne dans la machine, pas dans le
+JavaScript de la page : il ne peut ni lire le secret ni émettre l'événement.
+
+## La plateforme de tournoi
+
+Une deuxième page du même dépôt, sans éditeur ni réglage : `server/server.js` (Node 18+, sans
+dépendance) sert `tournoi/` et son API sous `/tournoi/`.
+
+```sh
+TOURNOI_ADMIN_PASS=secret DATA_DIR=./server/data node server/server.js   # http://localhost:8080/tournoi/
+```
+
+| Page | Qui | Quoi |
+|---|---|---|
+| `/tournoi/` | les participants | entrer le code du tournoi et un nom, coller son programme, « Charger » ; le classement de la poule, ses rencontres, la finale |
+| `/tournoi/admin` | l'organisateur | créer un tournoi (mot de passe `TOURNOI_ADMIN_PASS`, nom, mémoire 64 / 128 / 256, cycles) : il reçoit le code ; « Clore les chargements et lancer la finale », puis « Révéler le tour suivant » |
+| `/tournoi/rejeu?t=CODE&m=ID` | tout le monde à la fin, chaque joueur pour ses matchs avant | le match rejoué dans l'arène, avec l'animation |
+
+Déroulement : chaque chargement d'un programme rejoue toutes les rencontres de ce joueur
+(deux matchs, positions échangées ; 3 points par match gagné, 1 par match nul ; puis les cases).
+Recharger est permis tant que la poule est ouverte. La finale prend les 8 premiers (4 ou 2 s'il y
+a moins de programmes), têtes de série croisées, élimination directe, tous les tours joués
+d'un coup et révélés un par un par l'organisateur. À la fin, tous les matchs se rejouent.
+
+Un tournoi est un fichier JSON dans `DATA_DIR/tournois/<CODE>.json` : joueurs, programmes,
+rencontres, et chaque match avec sa graine (tirée ici, jamais envoyée). Le jeton de
+l'organisateur est gardé dans le navigateur qui a créé le tournoi (`localStorage`).
+
+### Le spectacle (11 décembre 2026)
+
+`js/juice.js` et `js/spectacle.js` portent tout ce qui fait réagir l'écran, pour l'arène de l'atelier comme pour le tournoi : glissements, nombres qui roulent,
+secousse, tampons, toasts, lignes qui glissent (FLIP), confettis, particules, sons de synthèse
+(WebAudio, coupés par défaut), musique de match générée (tempo 110 à 160 avec l'avancement,
+silence quand le meneur plante, accord final), compte à rebours, et le mode **muet** (bouton
+dans la barre de chaque page, mémorisé) qui coupe secousses, zoom, ralenti, confettis et sons.
+
+Le rejeu : écran VS avec les visages, caméra qui zoome sur l'événement, traînée du compteur
+ordinal, ralenti automatique sur le moment décisif (dernier changement de tête, repéré par un
+passage à blanc) et sur les 60 derniers cycles (battement qui accélère, « FIN »), bandeau de
+commentaires (termes exacts, une ligne par événement), barre de territoire partagée, écran de
+fin avec plantages, appels système, moment décisif, courbe des cases, la feuille de match
+(téléchargeable) et « Revoir le moment décisif ». Mode enchaîné `?file=…&retour=1` : les matchs
+d'un tour se jouent l'un après l'autre avec un 3-2-1, puis le tour est révélé et la page revient
+à l'organisateur.
+
+Les visages : `empreinte(source)` (js/match.js) donne 12 hex ; `avatar()` (commun.js) en fait un
+pixel-art 8 × 8 symétrique. Un programme modifié change de visage.
+
+Participants : fil en direct (toast et flèche de rang quand une rencontre contre toi est jouée),
+« Essayer contre le bot 2 » dans la page sans rien envoyer, carte de chaleur de tes cases
+(`GET …/joueurs/:id/cases`). Organisateur : « Jouer ce tour devant la salle », podium à trois
+marches, mode projecteur mémorisé, reprise d'un tournoi avec son jeton.
+
+### Notes de conception (10 décembre 2026)
+
+Une deuxième page du même dépôt, sans éditeur ni réglage : un tournoi est créé, les
+participants rejoignent avec un code, chargent leur programme, les matchs se jouent seuls.
+Ce que le moteur doit garantir pour elle :
+
+- **Un match est déterministe.** Le moteur n'utilise jamais la source aléatoire du navigateur.
+  Quand le syscall `random` arrivera, il tirera ses nombres d'un générateur à graine.
+- **La graine est tirée côté serveur à la création du match, enregistrée avec lui, jamais
+  montrée.** Les programmes ne peuvent pas la lire ni la prévoir ; le rejeu la réutilise.
+- **Un match se résume à son enregistrement** : les deux programmes, leurs positions de départ,
+  le nombre de cycles, la graine. Pas de trace à garder : rejouer, c'est relancer l'arène avec
+  l'animation. À la fin du tournoi, tous les matchs peuvent être rejoués.
+- **Une rencontre = deux matchs, positions échangées** : celui qui part de la case 0 joue en
+  premier à chaque cycle. Score de la rencontre = cases gagnées sur les deux matchs ; un programme
+  fautif compte 0.
+- Format pressenti : poule en tournoi complet (tous contre tous, calculé à chaque chargement,
+  classement affiché, rechargement possible), puis une finale à élimination directe des huit
+  premiers, animée au vidéoprojecteur.
