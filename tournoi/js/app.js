@@ -58,9 +58,9 @@ $("essayer").addEventListener("click", () => {
   message($("msg-programme"), "");
   const size = etat ? etat.size : 128, cycles = etat ? etat.cycles : 2000;
   const oc = optionsCarte(etat ? etat.carte : "plaine", size);
-  const a = new Arena({ memorySize: size, cycles, seed: Math.floor(Math.random() * 2 ** 31), murs: oc.murs, zone: oc.zone });
-  a.spawn(1, programme, 0, session ? session.name : "toi");
-  a.spawn(2, assemble(bot(2).source), size / 2, "bot 2");
+  const a = new Arena({ memorySize: size, cycles, seed: Math.floor(Math.random() * 2 ** 31), murs: oc.murs, zone: oc.zone, departs: etat ? etat.departs || "fixe" : "hasard" });
+  a.poser(1, programme, session ? session.name : "toi");
+  a.poser(2, assemble(bot(2).source), "bot 2");
   const canvas = $("mini"); canvas.height = (size / 16) * 40;
   $("essai").hidden = false; $("essai-texte").textContent = "le match se joue…";
   if (essaiTimer) cancelAnimationFrame(essaiTimer);
@@ -93,7 +93,7 @@ function dessinerChaleur(rencontre) {
   for (const m of chaleur) {
     if (rencontre && m.rencontre !== rencontre) continue;
     n++;
-    const decal = m.moi === 1 ? 0 : size / 2;           // mes cases, comptées depuis mon départ
+    const decal = (m.starts || [0, size / 2])[m.moi - 1];   // mes cases, comptées depuis mon départ
     for (let i = 0; i < size; i++) if (Number(m.owners[(i + decal) % size]) === m.moi) freq[i] += 1;
   }
   const ctx = canvas.getContext("2d");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Arena, assemble, AssembleError, format, texteMot, tailleCode } from "../js/vm.js";
+import { Arena, assemble, AssembleError, format, texteMot, tailleCode, tailleMax, departs, rng } from "../js/vm.js";
 import { BOTS } from "../js/bots.js";
 
 const src = (...lines) => lines.join("\n");
@@ -143,7 +143,7 @@ test("un programme qui s'arrête garde ses cases ; un programme sans STP est fau
 });
 
 test("LD lit un nombre, CMP compare, et une boucle compte le territoire", () => {
-  const a = new Arena({ cycles: 5000 });
+  const a = new Arena({ cycles: 5000, memorySize: 256 });    // 39 cases de code : la grande mémoire
   const prog = src(
     "SET r1 #40", "SET r3 #10",
     "peindre:", "ST r0 r1", "INC r1", "DEC r3", "JNZ peindre",
@@ -157,7 +157,7 @@ test("LD lit un nombre, CMP compare, et une boucle compte le territoire", () => 
   assert.equal(p.state, "stopped");
   assert.equal(p.crashes, 0);
   assert.equal(a.score(1), 39 + 10);
-  assert.equal(p.regs[3], 10);          // les cases qui contiennent sa couleur ; son code se lit 0
+  assert.equal(p.regs[3], 10);          // les cases qui contiennent sa couleur ; son code se lit −1
 });
 
 test("CMP pose sr (Z, N) sans changer les registres ; INC, DEC, ADD, SUB le posent aussi ; JZ, JNZ, JLT, JGE sautent dessus", () => {
@@ -177,9 +177,10 @@ test("CMP pose sr (Z, N) sans changer les registres ; INC, DEC, ADD, SUB le pose
   assert.deepEqual(p.flags, { z: false, n: false });
 });
 
-test("les trois bots s'assemblent et s'arrêtent sans planter", () => {
+test("les trois bots s'assemblent et s'arrêtent sans planter (le bot 3 : devant un adversaire qui peint)", () => {
   for (const b of BOTS) {
     const a = new Arena({ cycles: 2000 });
+    if (b.id === 3) a.spawn(1, assemble(src("SET r2 #20", "b:", "ST r0 r1", "INC r1", "DEC r2", "JNZ b", "STP")), 0, "élève");
     const p = a.spawn(2, assemble(b.source), 64, b.name);
     a.run();
     assert.equal(p.crashes, 0, b.name);
@@ -321,4 +322,46 @@ test("la mémoire a trois tailles ; le bot part toujours du milieu", () => {
     a.run(3 * (size - 7) + 9);
     assert.equal(p.crashes, 1, `taille ${size} : le tour de la mémoire écrase le code`);
   }
+});
+
+test("un programme occupe au plus un quart de la mémoire : 16, 32 ou 64 cases", () => {
+  assert.deepEqual([64, 128, 256].map(tailleMax), [16, 32, 64]);
+  const gros = assemble(Array.from({ length: 6 }, () => "SET r1 #1").join("\n"));   // 18 cases
+  assert.throws(() => new Arena({ memorySize: 64 }).spawn(1, gros, 0), /18 cases ; 16 au plus/);
+  new Arena({ memorySize: 128 }).spawn(1, gros, 0);                                    // 32 au plus : accepté
+  for (const b of BOTS) assert.ok(tailleCode(assemble(b.source)) <= tailleMax(128), b.name);
+});
+
+test("départs : fixes en 0 et au milieu ; au hasard, à un quart de mémoire au moins, hors des murs et de la zone, rejouables", () => {
+  assert.deepEqual(departs(128, "fixe"), [0, 64]);
+  const murs = [40, 41, 42], zone = { debut: 90, fin: 100 };
+  for (let seed = 1; seed < 60; seed++) {
+    const [a, b] = departs(128, "hasard", rng(seed), { murs, zone });
+    const d = Math.min((b - a + 128) % 128, (a - b + 128) % 128);
+    assert.ok(d >= 32, `graine ${seed} : ${a} et ${b} trop proches`);
+    for (const s of [a, b]) for (let i = 0; i < 32; i++) {
+      const c = (s + i) % 128;
+      assert.ok(!murs.includes(c) && !(c >= 90 && c <= 100), `graine ${seed} : le code de ${s} touche un mur ou la zone`);
+    }
+    assert.deepEqual(departs(128, "hasard", rng(seed), { murs, zone }), [a, b]);   // la même graine, les mêmes départs
+  }
+  const x = new Arena({ memorySize: 128, seed: 7, departs: "hasard" }), y = new Arena({ memorySize: 128, seed: 7, departs: "hasard" });
+  assert.deepEqual(x.starts, y.starts);
+  assert.notDeepEqual(x.starts, [0, 64]);
+  const p = x.poser(1, assemble("SET @4 r0\nSTP"));
+  assert.equal(p.start, x.starts[0]);
+  assert.equal(p.regs[2], x.starts[0]);
+});
+
+test("le bot 3 cherche l'adversaire quand les départs sont au hasard, et s'arrête", () => {
+  let plantages = 0;
+  for (const seed of [11, 12, 13, 14, 15]) {
+    const a = new Arena({ memorySize: 128, seed, departs: "hasard", cycles: 2000 });
+    const e = a.poser(1, assemble("SET r2 #60\nb:\nST r0 r1\nINC r1\nDEC r2\nJNZ b\nSTP"));
+    const b = a.poser(2, assemble(BOTS[2].source));
+    a.run();
+    assert.equal(b.state, "stopped", `graine ${seed} : le saboteur ${b.state}`);
+    plantages += e.crashes;      // (son score varie : un élève qui peint 60 cases peut écraser son code)
+  }
+  assert.ok(plantages >= 3, `l'élève naïf a planté ${plantages} fois sur cinq matchs`);   // un élève qui finit avant l'arrivée du saboteur ne plante pas
 });

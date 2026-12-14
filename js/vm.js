@@ -19,7 +19,13 @@
 //   programme), l'instruction tourne avec ce nombre : une valeur là où on lit, l'adresse
 //   d'une case là où on écrit, un décalage pour un saut, un numéro pour un appel système.
 //   Un programme planté redémarre à sa position de départ après respawnDelay cycles, avec
-//   son code d'origine.
+//   son code d'origine. Un mot de code lu comme un nombre (LD, SET rX @N) vaut −1 : ce n'est
+//   jamais une couleur, et un programme qui lit la mémoire voit où est du code.
+// - Un programme occupe au plus un quart de la mémoire (tailleMax : 16, 32 ou 64 cases) ;
+//   l'assembleur accepte le code, l'arène refuse de le poser.
+// - Les départs : `departs: "fixe"` pose la couleur 1 en case 0 et la couleur 2 au milieu ;
+//   `departs: "hasard"` tire les deux positions avec la graine du match, à au moins un quart
+//   de mémoire l'une de l'autre, hors des murs et de la zone. Un match reste rejouable.
 // - À la fin du match, un programme encore en cours, bloqué ou planté n'a pas atteint son
 //   STP : il est fautif, ses cases ne comptent pas, et il perd contre un programme arrêté.
 // - SYS nom : un appel système. Il coûte des cycles pendant lesquels le programme est
@@ -47,7 +53,31 @@ export const DEFAULTS = {
   memsetMax: 32,      // la bande la plus longue que SYS memset accepte
   murs: [],           // les cases où écrire plante
   zone: null,         // { debut, fin } : la zone à tenir, debut = la case du verrou
+  departs: "fixe",    // "fixe" : cases 0 et taille/2 ; "hasard" : tirés avec la graine
 };
+
+// La taille maximale d'un programme : un quart de la mémoire.
+export function tailleMax(size) {
+  return Math.floor(size / 4);
+}
+
+// Les deux positions de départ. "fixe" : 0 et le milieu. "hasard" : deux cases tirées avec
+// `rand`, à au moins un quart de mémoire l'une de l'autre (dans les deux sens), telles que
+// les tailleMax cases qui suivent chaque départ ne touchent ni un mur ni la zone. Si rien
+// ne convient après 200 tirages, les départs fixes.
+export function departs(size, mode = "fixe", rand = null, { murs = [], zone = null } = {}) {
+  if (mode !== "hasard" || !rand) return [0, size / 2];
+  const quart = Math.floor(size / 4), bloc = tailleMax(size);
+  const interdit = new Set(murs.map((m) => ((m % size) + size) % size));
+  if (zone) for (let i = zone.debut; i <= zone.fin; i++) interdit.add(((i % size) + size) % size);
+  const libre = (a) => { for (let i = 0; i < bloc; i++) if (interdit.has((a + i) % size)) return false; return true; };
+  for (let essai = 0; essai < 200; essai++) {
+    const a = Math.floor(rand() * size);
+    const b = (a + quart + Math.floor(rand() * (size - 2 * quart + 1))) % size;
+    if (libre(a) && libre(b)) return [a, b];
+  }
+  return [0, size / 2];
+}
 
 // Les appels système : leur numéro, le mot affiché par l'arène, leur coût en cycles.
 export const SYSCALLS = {
@@ -221,13 +251,25 @@ export class Arena {
     this.cycle = 0;
     this.finished = false;
     this.random = rng(this.opt.seed);
+    // Les départs des deux couleurs : un générateur à part, pour que SYS random tire la
+    // même suite quel que soit le mode de départ.
+    this.starts = departs(this.size, this.opt.departs, rng((this.opt.seed ^ 0x5bd1e995) >>> 0), { murs: this.opt.murs || [], zone: this.opt.zone });
     this.events = []; // { cycle, color, kind, detail }
   }
 
   wrap(addr) { return ((addr % this.size) + this.size) % this.size; }
 
-  // Pose un programme : couleur 1 ou 2, source assemblée, position de départ.
+  // Pose un programme à son départ (this.starts) : couleur 1 ou 2, source assemblée.
+  poser(color, program, name) {
+    return this.spawn(color, program, this.starts[color - 1], name);
+  }
+
+  // Pose un programme : couleur 1 ou 2, source assemblée, position de départ. Un programme
+  // plus grand qu'un quart de la mémoire est refusé.
   spawn(color, program, start, name) {
+    if (tailleCode(program) > tailleMax(this.size)) {
+      throw new Error(`Le programme occupe ${tailleCode(program)} cases ; ${tailleMax(this.size)} au plus dans une mémoire de ${this.size} cases.`);
+    }
     const proc = {
       color, name: name || `programme ${color}`, program, start: this.wrap(start),
       pc: this.wrap(start), regs: new Array(this.opt.registers).fill(0), written: new Set(),
@@ -450,10 +492,10 @@ export class Arena {
     this.events.push({ cycle: this.cycle, color: proc.color, kind: "fork" });
   }
 
-  // Lire une case comme un nombre : un opcode ou un opérande vaut 0 pour un LD.
+  // Lire une case comme un nombre : un opcode ou un opérande vaut −1 pour un LD.
   readNumberAt(addr) {
     const v = this.cells[this.wrap(addr)];
-    return typeof v === "number" ? v : 0;
+    return typeof v === "number" ? v : -1;      // un mot de code (opcode, opérande) se lit −1
   }
 
   crash(proc, detail) {

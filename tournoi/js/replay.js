@@ -23,12 +23,12 @@ let record = null, timer = null;
 const vitesse = () => Number($("vitesse").value);
 const spectacle = new Spectacle(
   { canvas: $("grille"), zone: $("zone"), terr: $("terr"), terrA: $("terr-a"), terrB: $("terr-b"), front: $("front"), nA: null, nB: null, bandeau: $("bandeau"), etats: $("etats"), cycle: $("cycle") },
-  { sons, musique, noms: (c) => (c === 1 ? record.a.name : record.b.name) });
+  { sons, musique, cameraAuto: true, noms: (c) => (c === 1 ? record.a.name : record.b.name) });
 
 function fabrique() {
-  const a = new Arena({ memorySize: record.size, cycles: record.cycles, seed: record.seed, murs: record.murs || [], zone: record.zone || null });
-  a.spawn(1, assemble(record.a.source), 0, record.a.name);
-  a.spawn(2, assemble(record.b.source), record.size / 2, record.b.name);
+  const a = new Arena({ memorySize: record.size, cycles: record.cycles, seed: record.seed, murs: record.murs || [], zone: record.zone || null, departs: record.departs || "fixe" });
+  a.poser(1, assemble(record.a.source), record.a.name);
+  a.poser(2, assemble(record.b.source), record.b.name);
   return a;
 }
 function creer(jusquA = 0) { spectacle.attacher(fabrique, jusquA); spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b"); spectacle.dessiner(); }
@@ -71,7 +71,7 @@ async function suivant() {
 function intro() {
   const voile = document.createElement("div");
   voile.className = "voile";
-  voile.innerHTML = `<div class="versus"><div class="cote a" style="color:${COLORS[1]};text-shadow:0 0 24px ${COLORS[1]}">${avatar(record.a.avatar, 72, COLORS[1])}${echap(record.a.name)}<small>départ case 0</small></div><div class="mot">VS</div><div class="cote b" style="color:${COLORS[2]};text-shadow:0 0 24px ${COLORS[2]}">${avatar(record.b.avatar, 72, COLORS[2])}${echap(record.b.name)}<small>départ case ${record.size / 2}</small></div>${enchaine ? "" : `<button type="button" class="primaire bouton" id="go">Lancer le match</button>`}</div>`;
+  voile.innerHTML = `<div class="versus"><div class="cote a" style="color:${COLORS[1]};text-shadow:0 0 24px ${COLORS[1]}">${avatar(record.a.avatar, 72, COLORS[1])}${echap(record.a.name)}<small>départ case ${(record.starts || [0, record.size / 2])[0]}</small></div><div class="mot">VS</div><div class="cote b" style="color:${COLORS[2]};text-shadow:0 0 24px ${COLORS[2]}">${avatar(record.b.avatar, 72, COLORS[2])}${echap(record.b.name)}<small>départ case ${(record.starts || [0, record.size / 2])[1]}</small></div>${enchaine ? "" : `<button type="button" class="primaire bouton" id="go">Lancer le match</button>`}</div>`;
   document.body.appendChild(voile);
   const partir = async () => { voile.classList.add("sortie"); setTimeout(() => voile.remove(), 400); sons.reveiller(); if (enchaine) await compteARebours(sons); lancer(); };
   if (enchaine) setTimeout(partir, 1800); else voile.querySelector("#go").addEventListener("click", partir);

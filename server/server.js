@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { assemble, AssembleError, tailleCode } from "../js/vm.js";
+import { assemble, AssembleError, tailleCode, tailleMax } from "../js/vm.js";
 import { jouer, rencontre, classement, premierTour, empreinte } from "../js/match.js";
 import { CARTES, optionsCarte } from "../js/cartes.js";
 
@@ -61,8 +61,9 @@ function jouerMatch(t, x, y) {
               sourceX: jx.source, sourceY: jy.source, nameX: jx.name, nameY: jy.name,
               avatarX: empreinte(jx.source), avatarY: empreinte(jy.source), joue: new Date().toISOString() };
   const oc = optionsCarte(t.carte || "plaine", t.size);
-  m.murs = oc.murs; m.zone = oc.zone; m.carte = oc.carte;
-  m.result = jouer({ a: { name: jx.name, source: jx.source }, b: { name: jy.name, source: jy.source }, size: t.size, cycles: t.cycles, seed: m.seed, murs: oc.murs, zone: oc.zone });
+  m.murs = oc.murs; m.zone = oc.zone; m.carte = oc.carte; m.departs = t.departs || "fixe";
+  m.result = jouer({ a: { name: jx.name, source: jx.source }, b: { name: jy.name, source: jy.source }, size: t.size, cycles: t.cycles, seed: m.seed, murs: oc.murs, zone: oc.zone, departs: m.departs });
+  m.starts = m.result.starts;
   t.matchs[m.id] = m;
   return m;
 }
@@ -107,7 +108,7 @@ function etatPublic(t, organisateur = false) {
   // pour l'organisateur : les matchs des tours encore cachés, à jouer devant la salle
   const caches = organisateur && t.tableau ? t.tableau.tours.slice(t.tableau.revele).map((tour) => tour.flatMap((r) => r.matchs)) : undefined;
   return {
-    code: t.code, name: t.name, size: t.size, cycles: t.cycles, carte: t.carte || "plaine", phase: t.phase, cree: t.cree,
+    code: t.code, name: t.name, size: t.size, cycles: t.cycles, carte: t.carte || "plaine", departs: t.departs || "fixe", phase: t.phase, cree: t.cree,
     joueurs: t.joueurs.map((j) => ({ id: j.id, name: j.name, programme: !!j.source, charge: j.charge || null, avatar: j.source ? empreinte(j.source) : null })),
     classement: classement(t.joueurs, t.rencontres),
     rencontres: t.rencontres,
@@ -161,9 +162,10 @@ async function api(req, res, url) {
       const cycles = Math.min(100000, Math.max(100, Number(corps.cycles) || 2000));
       const name = String(corps.name || "").trim().slice(0, 60) || "Tournoi";
       const carte = CARTES[corps.carte] ? corps.carte : "plaine";
-      const t = { code: nouveauCode(), name, size, cycles, carte, phase: "poule", cree: new Date().toISOString(), adminToken: jeton(), joueurs: [], rencontres: [], matchs: {}, tableau: null };
+      const departs = corps.departs === "fixe" ? "fixe" : "hasard";
+      const t = { code: nouveauCode(), name, size, cycles, carte, departs, phase: "poule", cree: new Date().toISOString(), adminToken: jeton(), joueurs: [], rencontres: [], matchs: {}, tableau: null };
       sauver(t);
-      return json(res, 201, { code: t.code, adminToken: t.adminToken, name, size, cycles, carte });
+      return json(res, 201, { code: t.code, adminToken: t.adminToken, name, size, cycles, carte, departs });
     }
     if (req.method === "GET") {
       if (!ADMIN_PASS || url.searchParams.get("adminPass") !== ADMIN_PASS) return json(res, 403, { message: "Mot de passe organisateur refusé." });
@@ -217,7 +219,7 @@ async function api(req, res, url) {
         throw e;
       }
       if (programme.length === 0) return json(res, 400, { message: "Le programme est vide." });
-      if (tailleCode(programme) > t.size / 2) return json(res, 400, { message: `Le programme occupe ${tailleCode(programme)} cases ; ${t.size / 2} au plus dans une mémoire de ${t.size} cases.` });
+      if (tailleCode(programme) > tailleMax(t.size)) return json(res, 400, { message: `Le programme occupe ${tailleCode(programme)} cases ; ${tailleMax(t.size)} au plus (un quart d'une mémoire de ${t.size} cases).` });
       j.source = source; j.charge = new Date().toISOString();
       rejouerPoule(t, j.id); sauver(t);
       return json(res, 200, { ok: true, instructions: programme.length, cases: tailleCode(programme), classement: classement(t.joueurs, t.rencontres) });
@@ -232,7 +234,7 @@ async function api(req, res, url) {
         if (r.x !== j.id && r.y !== j.id) continue;
         for (const mid of r.matchs) {
           const m = t.matchs[mid];
-          if (m && m.result && m.result.owners) liste.push({ id: mid, rencontre: r.matchs[0], moi: m.x === j.id ? 1 : 2, size: m.size, owners: m.result.owners });
+          if (m && m.result && m.result.owners) liste.push({ id: mid, rencontre: r.matchs[0], moi: m.x === j.id ? 1 : 2, size: m.size, owners: m.result.owners, starts: m.starts || [0, m.size / 2] });
         }
       }
       return json(res, 200, liste);
@@ -261,7 +263,7 @@ async function api(req, res, url) {
     if (!m) return json(res, 404, { message: "Match inconnu." });
     if (!peutRejouer(t, m, token)) return json(res, 403, { message: "Ce match se rejoue à la fin du tournoi." });
     const { owners, ...result } = m.result;
-    return json(res, 200, { id: m.id, size: m.size, cycles: m.cycles, seed: m.seed, joue: m.joue, murs: m.murs || [], zone: m.zone || null, carte: m.carte || "plaine",
+    return json(res, 200, { id: m.id, size: m.size, cycles: m.cycles, seed: m.seed, joue: m.joue, murs: m.murs || [], zone: m.zone || null, carte: m.carte || "plaine", departs: m.departs || "fixe", starts: m.starts || [0, m.size / 2],
                             a: { name: m.nameX, source: m.sourceX, avatar: m.avatarX || empreinte(m.sourceX) },
                             b: { name: m.nameY, source: m.sourceY, avatar: m.avatarY || empreinte(m.sourceY) }, result });
   }

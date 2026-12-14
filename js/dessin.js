@@ -4,17 +4,36 @@ export const COLORS = { 0: "#2a2f45", 1: "#3d8bff", 2: "#e14b4b" };
 const MUR = "#0b0c12";
 export const GRID_BG = "#0f1117";   // le fond entre les cases : plus sombre qu'une case à personne
 
+// La vue : `zoom` (1 = toute la mémoire dans le canvas), `cx`, `cy` (le centre de la vue,
+// en cases). La géométrie qui en découle : la taille d'une case et le décalage du dessin.
+export const DETAIL_MIN = 34;    // en dessous de cette taille de case (px du canvas), ni mots ni numéros
+export function geometrie(canvas, size, cols = 16, vue = null) {
+  const rows = size / cols;
+  const z = vue ? vue.zoom : 1;
+  const w = (canvas.width / cols) * z, h = (canvas.height / rows) * z;
+  let ox = canvas.width / 2 - (vue ? vue.cx : cols / 2) * w, oy = canvas.height / 2 - (vue ? vue.cy : rows / 2) * h;
+  // la grille ne quitte pas le canvas : bornée quand elle dépasse, centrée quand elle est plus petite
+  ox = cols * w >= canvas.width ? Math.min(0, Math.max(canvas.width - cols * w, ox)) : (canvas.width - cols * w) / 2;
+  oy = rows * h >= canvas.height ? Math.min(0, Math.max(canvas.height - rows * h, oy)) : (canvas.height - rows * h) / 2;
+  return { w, h, ox, oy, cols, rows, detail: vue && vue.detail === false ? false : Math.min(w, h) >= DETAIL_MIN };
+}
+
 // `fx` (facultatif, le rejeu) : { pops: Map(case -> instant de l'écriture, ms), maintenant }.
 // Une case écrite « saute » pendant 260 ms ; un programme bloqué porte un anneau qui se vide.
-export function dessinerMemoire(canvas, arena, cols = 16, fx = null) {
+// `vue` (facultatif) : le zoom et le centre ; dézoomé, seules les couleurs, les départs et
+// les cadres des programmes sont dessinés.
+export function dessinerMemoire(canvas, arena, cols = 16, fx = null, vue = null) {
   const ctx = canvas.getContext("2d");
-  const rows = arena.size / cols;
-  const w = canvas.width / cols, h = canvas.height / rows;
+  const geo = geometrie(canvas, arena.size, cols, vue);
+  const { w, h, ox, oy, detail } = geo;
+  const rows = geo.rows;
   ctx.fillStyle = GRID_BG;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.textBaseline = "top";
+  const marge = 1.5 * Math.min(1, w / 40), trait = Math.max(1, Math.min(3, w / 20));
   for (let i = 0; i < arena.size; i++) {
-    const x = (i % cols) * w, y = Math.floor(i / cols) * h;
+    const x = ox + (i % cols) * w, y = oy + Math.floor(i / cols) * h;
+    if (x + w < 0 || y + h < 0 || x > canvas.width || y > canvas.height) continue;
     ctx.fillStyle = arena.murs && arena.murs.has(i) ? MUR : COLORS[arena.owner[i]];
     let pop = 0;
     if (fx && fx.pops.has(i)) {
@@ -22,22 +41,23 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null) {
       if (age >= 1) fx.pops.delete(i); else pop = 1 - age;
     }
     if (pop > 0) {
-      const g = pop * 5;
-      ctx.fillRect(x + 1.5 - g, y + 1.5 - g, w - 3 + 2 * g, h - 3 + 2 * g);
+      const g = pop * 5 * Math.min(1, w / 40);
+      ctx.fillRect(x + marge - g, y + marge - g, w - 2 * marge + 2 * g, h - 2 * marge + 2 * g);
       ctx.fillStyle = `rgba(255,255,255,${0.55 * pop})`;
-      ctx.fillRect(x + 1.5 - g, y + 1.5 - g, w - 3 + 2 * g, h - 3 + 2 * g);
+      ctx.fillRect(x + marge - g, y + marge - g, w - 2 * marge + 2 * g, h - 2 * marge + 2 * g);
     } else {
-      ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      ctx.fillRect(x + marge, y + marge, w - 2 * marge, h - 2 * marge);
     }
     const v = arena.cells[i];
     if (arena.murs && arena.murs.has(i)) {
       // un mur : des hachures
-      ctx.save(); ctx.beginPath(); ctx.rect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(x + marge, y + marge, w - 2 * marge, h - 2 * marge); ctx.clip();
       ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2;
       for (let d = -h; d < w + h; d += 9) { ctx.beginPath(); ctx.moveTo(x + d, y + h); ctx.lineTo(x + d + h, y); ctx.stroke(); }
       ctx.restore();
       continue;
     }
+    if (!detail) continue;
     ctx.font = `${Math.floor(h * 0.3)}px ui-monospace, monospace`;
     if (v && typeof v === "object") {
       // un opcode en clair, un opérande un peu plus discret
@@ -58,15 +78,15 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null) {
     const z = arena.zone;
     ctx.strokeStyle = "#ffcd75"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
     for (let i = z.debut; i <= z.fin; i++) {
-      const x = (i % cols) * w, y = Math.floor(i / cols) * h;
+      const x = ox + (i % cols) * w, y = oy + Math.floor(i / cols) * h;
       if (i === z.debut || (i % cols) === 0) { ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + 1, y + h - 1); ctx.stroke(); }
       if (i === z.fin || (i % cols) === cols - 1) { ctx.beginPath(); ctx.moveTo(x + w - 1, y + 1); ctx.lineTo(x + w - 1, y + h - 1); ctx.stroke(); }
       ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + w - 1, y + 1); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x + 1, y + h - 1); ctx.lineTo(x + w - 1, y + h - 1); ctx.stroke();
     }
     ctx.setLineDash([]);
-    const x = (z.debut % cols) * w, y = Math.floor(z.debut / cols) * h;
-    ctx.fillStyle = "#ffcd75"; ctx.font = `${Math.floor(h * 0.22)}px ui-monospace, monospace`; ctx.fillText("verrou", x + 5, y + h * 0.45);
+    const x = ox + (z.debut % cols) * w, y = oy + Math.floor(z.debut / cols) * h;
+    if (detail) { ctx.fillStyle = "#ffcd75"; ctx.font = `${Math.floor(h * 0.22)}px ui-monospace, monospace`; ctx.fillText("verrou", x + 5, y + h * 0.45); }
   }
   for (const p of arena.procs) {
     // la traînée : les dernières cases exécutées, de plus en plus pâles
@@ -74,20 +94,21 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null) {
       const n = Math.min(6, p.trace.length);
       for (let k = 0; k < n; k++) {
         const t = p.trace[p.trace.length - 1 - k];
-        const x = (t.addr % cols) * w, y = Math.floor(t.addr / cols) * h;
-        ctx.strokeStyle = COLORS[p.color]; ctx.globalAlpha = 0.65 * (1 - k / n); ctx.lineWidth = 2;
-        ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+        const x = ox + (t.addr % cols) * w, y = oy + Math.floor(t.addr / cols) * h;
+        ctx.strokeStyle = COLORS[p.color]; ctx.globalAlpha = 0.65 * (1 - k / n); ctx.lineWidth = trait;
+        ctx.strokeRect(x + 2 * marge + 0.5, y + 2 * marge + 0.5, w - 4 * marge - 1, h - 4 * marge - 1);
       }
       ctx.globalAlpha = 1;
     }
-    const sx = (p.start % cols) * w, sy = Math.floor(p.start / cols) * h;
+    const sx = ox + (p.start % cols) * w, sy = oy + Math.floor(p.start / cols) * h;
+    const r = Math.max(1.5, Math.min(3, w / 20));
     ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(sx + w - 7, sy + 7, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + w - 2.3 * r, sy + 2.3 * r, r, 0, Math.PI * 2); ctx.fill();
     if (p.state === "running" || p.state === "blocked") {
-      const x = (p.pc % cols) * w, y = Math.floor(p.pc / cols) * h;
-      ctx.strokeStyle = p.state === "blocked" ? "rgba(255,255,255,.45)" : "#fff"; ctx.lineWidth = 3;
+      const x = ox + (p.pc % cols) * w, y = oy + Math.floor(p.pc / cols) * h;
+      ctx.strokeStyle = p.state === "blocked" ? "rgba(255,255,255,.45)" : "#fff"; ctx.lineWidth = trait;
       ctx.setLineDash(p.clone ? [6, 4] : []);
-      ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+      ctx.strokeRect(x + trait / 2 + marge / 2, y + trait / 2 + marge / 2, w - trait - marge, h - trait - marge);
       ctx.setLineDash([]);
       if (p.state === "blocked" && p.block) {
         const total = p.block.until - p.block.started, reste = Math.max(0, p.block.until - arena.cycle);
@@ -99,11 +120,16 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null) {
   }
 }
 
+// Le centre d'une case en pixels du canvas, selon la vue.
+export function pointCase(canvas, arena, i, cols = 16, vue = null) {
+  const { w, h, ox, oy } = geometrie(canvas, arena.size, cols, vue);
+  return [ox + ((i % cols) + 0.5) * w, oy + (Math.floor(i / cols) + 0.5) * h];
+}
 // Le centre d'une case sur la page, pour y poser un tampon.
-export function centreCase(canvas, arena, i, cols = 16) {
+export function centreCase(canvas, arena, i, cols = 16, vue = null) {
   const r = canvas.getBoundingClientRect();
-  const rows = arena.size / cols;
-  return { x: r.left + ((i % cols) + 0.5) * (r.width / cols), y: r.top + (Math.floor(i / cols) + 0.5) * (r.height / rows) };
+  const [px, py] = pointCase(canvas, arena, i, cols, vue);
+  return { x: r.left + (px / canvas.width) * r.width, y: r.top + (py / canvas.height) * r.height };
 }
 
 // Le texte d'état d'un programme, le même dans l'arène et dans le rejeu.

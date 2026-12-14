@@ -3,13 +3,14 @@
 // enregistrement (les deux programmes, la taille, les cycles, la graine).
 import { Arena, assemble } from "./vm.js";
 
-// Joue un match : `a` part de la case 0 (couleur 1), `b` du milieu (couleur 2).
+// Joue un match : `a` a la couleur 1, `b` la couleur 2 ; les départs suivent `departs`
+// ("fixe" : 0 et le milieu ; "hasard" : tirés avec la graine).
 // Le résultat porte aussi la courbe des cases (tous les 200 cycles), le cycle du dernier
 // changement de tête (`decisif`, −1 s'il n'y en a pas eu) et la mémoire finale (`owners`).
-export function jouer({ a, b, size = 128, cycles = 2000, seed = 1, murs = [], zone = null }, surCycle = null) {
-  const arena = new Arena({ memorySize: size, cycles, seed, murs, zone });
-  arena.spawn(1, assemble(a.source), 0, a.name);
-  arena.spawn(2, assemble(b.source), size / 2, b.name);
+export function jouer({ a, b, size = 128, cycles = 2000, seed = 1, murs = [], zone = null, departs = "fixe" }, surCycle = null) {
+  const arena = new Arena({ memorySize: size, cycles, seed, murs, zone, departs });
+  arena.poser(1, assemble(a.source), a.name);
+  arena.poser(2, assemble(b.source), b.name);
   const suivi = new Suivi(arena);
   while (!arena.finished) {
     arena.step();
@@ -34,7 +35,7 @@ export class Suivi {
     if (a.cycle % this.pas === 0 || a.finished) this.courbe.push([a.cycle, s1, s2]);
   }
   bilan() {
-    return { decisif: this.decisif, bascules: this.bascules, courbe: this.courbe, owners: Array.from(this.arena.owner).join("") };
+    return { decisif: this.decisif, bascules: this.bascules, courbe: this.courbe, owners: Array.from(this.arena.owner).join(""), starts: this.arena.starts.slice() };
   }
 }
 

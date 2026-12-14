@@ -23,7 +23,7 @@ $("form-creer").addEventListener("submit", async (e) => {
   e.preventDefault();
   message($("msg-creer"), "");
   try {
-    const t = await appel("POST", "tournois", { adminPass: $("pass").value, name: $("nom").value, taille: $("taille").value, carte: $("carte").value, cycles: Number($("cycles").value) });
+    const t = await appel("POST", "tournois", { adminPass: $("pass").value, name: $("nom").value, taille: $("taille").value, carte: $("carte").value, departs: $("departs").value, cycles: Number($("cycles").value) });
     admin[t.code] = t.adminToken; ecrire("tournoi.admin", admin);
     courant = t.code; ecrire("tournoi.admin.courant", courant);
     ecrire("tournoi.admin.pass", $("pass").value);
@@ -124,7 +124,7 @@ function montrer() {
   $("phase").textContent = PHASES[etat.phase];
   const charges = etat.joueurs.filter((j) => j.programme).length;
   const cartes = { plaine: "la plaine", couloirs: "les couloirs", forteresse: "la forteresse" };
-  $("infos").textContent = `${etat.size} cases · ${cartes[etat.carte] || etat.carte} · ${etat.cycles} cycles · ${etat.joueurs.length} joueur(s), ${charges} programme(s) chargé(s) · ${etat.rencontres.length} rencontre(s) jouée(s)`;
+  $("infos").textContent = `${etat.size} cases · ${cartes[etat.carte] || etat.carte} · départs ${etat.departs === "fixe" ? "fixes" : "au hasard"} · ${etat.cycles} cycles · ${etat.joueurs.length} joueur(s), ${charges} programme(s) chargé(s) · ${etat.rencontres.length} rencontre(s) jouée(s)`;
   $("lien-spectateur").href = `./?t=${etat.code}`;
   $("finale").hidden = etat.phase !== "poule";
   $("reveler").hidden = etat.phase !== "finale";

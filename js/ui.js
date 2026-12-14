@@ -1,7 +1,7 @@
 // La page de l'arène : l'éditeur, la mémoire, les scores, les boutons. La machine est dans
 // vm.js, le spectacle (cases qui sautent, caméra, bandeau, écran de fin, sons) dans
 // spectacle.js, le même que le rejeu du tournoi.
-import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, tailleCode } from "./vm.js";
+import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, tailleCode, tailleMax } from "./vm.js";
 import { BOTS, bot } from "./bots.js";
 import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
@@ -24,13 +24,14 @@ let seed = 1;               // la graine du match en cours : « Rejouer » rejou
 let programme = null;
 // La durée du match et la taille de la mémoire : réglables par l'adresse (?cycles=1000,
 // ?memoire=petite) et par la plateforme (une étape).
-let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize, carte = "plaine";
+let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize, carte = "plaine", departs = "hasard";
 try {
   const q = new URLSearchParams(location.search);
   const c = Number(q.get("cycles"));
   if (c >= 10 && c <= 100000) cycles = Math.round(c);
   if (TAILLES[q.get("memoire")]) memoire = TAILLES[q.get("memoire")];
   if (CARTES[q.get("carte")]) carte = q.get("carte");
+  if (["fixe", "hasard"].includes(q.get("departs"))) departs = q.get("departs");
 } catch { /* pas d'adresse : les réglages par défaut */ }
 
 const spectacle = new Spectacle(
@@ -73,15 +74,15 @@ function assembler() {
   try { prog = assemble(source.value); }
   catch (e) { if (e instanceof AssembleError) { montrerErreur(`Ligne ${e.line} : ${e.message}`); return null; } throw e; }
   if (prog.length === 0) { montrerErreur("Ton programme est vide : écris au moins une instruction."); return null; }
-  if (tailleCode(prog) > memoire / 2) { montrerErreur(`Ton programme occupe ${tailleCode(prog)} cases ; la moitié de la mémoire en a ${memoire / 2}.`); return null; }
+  if (tailleCode(prog) > tailleMax(memoire)) { montrerErreur(`Ton programme occupe ${tailleCode(prog)} cases ; un programme en a ${tailleMax(memoire)} au plus (un quart de la mémoire).`); return null; }
   return prog;
 }
 function fabrique() {
   const c = carteDe(carte);
-  const a = new Arena({ cycles, seed, memorySize: memoire, murs: c.murs(memoire), zone: c.zone(memoire) });
-  if (programme) a.spawn(1, programme, 0, NAMES[1]);
+  const a = new Arena({ cycles, seed, memorySize: memoire, murs: c.murs(memoire), zone: c.zone(memoire), departs });
+  if (programme) a.poser(1, programme, NAMES[1]);
   const b = bot(botCourant);
-  a.spawn(2, assemble(b.source), memoire / 2, b.name);
+  a.poser(2, assemble(b.source), b.name);
   return a;
 }
 // `nouvelleGraine` : un nouveau match ; sinon le même match se rejoue (même graine).
@@ -94,7 +95,7 @@ function reset(nouvelleGraine = true) {
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   $("hud-a").innerHTML = `<span style="color:${COLORS[1]}">${NAMES[1]}</span> <span class="n" id="n-a">0</span>`;
   $("hud-b").innerHTML = `<span class="n" id="n-b">0</span> <span style="color:${COLORS[2]}">${bot(botCourant).name}</span>`;
-  $("cycle").title = `${carteDe(carte).nom} · ${memoire} cases`;
+  $("cycle").title = `${carteDe(carte).nom} · ${memoire} cases · départs ${departs === "hasard" ? "tirés au hasard" : "fixes"}`;
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   dessiner();
 }
@@ -158,6 +159,7 @@ function reglerMatch(options) {
   if (o.cycles >= 10 && o.cycles <= 100000 && Math.round(o.cycles) !== cycles) { cycles = Math.round(o.cycles); change = true; }
   if (TAILLES[o.memoire] && TAILLES[o.memoire] !== memoire) { memoire = TAILLES[o.memoire]; change = true; }
   if (CARTES[o.carte] && o.carte !== carte) { carte = o.carte; change = true; }
+  if (["fixe", "hasard"].includes(o.departs) && o.departs !== departs) { departs = o.departs; change = true; }
   if (o.bot && bot(o.bot).id !== botCourant) { botCourant = bot(o.bot).id; $("bot").value = botCourant; ecrire(STORAGE.bot, botCourant); change = true; }
   if (change) reset(true);
 }

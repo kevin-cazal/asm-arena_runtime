@@ -102,3 +102,8 @@ textarea.programme { width: 100%; min-height: 220px; background: #12141c; color:
 .chaleur canvas { width: 256px; border-radius: 6px; image-rendering: pixelated; }
 body.muet .grand { transform: none !important; }
 @keyframes gagne { 0% { background: rgba(255,205,117,.5); } }
+
+/* La caméra : zoom, dézoom, tout, et (rejeu) auto ou libre. */
+.cam-boutons { display: flex; gap: 4px; justify-content: flex-end; margin-top: 6px; }
+.cam-boutons button { padding: 2px 10px; font-size: .82rem; font-family: var(--mono); opacity: .85; }
+.cam-boutons button:hover { opacity: 1; }
