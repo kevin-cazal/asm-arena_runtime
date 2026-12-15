@@ -30,7 +30,7 @@ export const BOTS = [
     // Kevin, 13/12 : un saboteur qui s'arrête. 14/12, départs au hasard : il ne sait plus où
     // est l'élève. Il lit la mémoire en reculant depuis la case qui précède son propre code
     // jusqu'à une case qui ne vaut pas 0 (une case peinte par l'élève ou un mot de son code,
-    // qui se lit −1), recule par bonds de 8 tant que ça ne vaut pas 0 (il dépasse le début
+    // qui se lit par un nombre négatif), recule par bonds de 8 tant que ça ne vaut pas 0 (il dépasse le début
     // du code adverse), puis peint de là jusqu'à son propre départ (r1 revient à 0) et STP.
     // Le code de l'élève est écrasé : il plante à l'instruction suivante. 29 cases.
     // Sans adversaire, il cherche jusqu'à la fin du match : fautif.

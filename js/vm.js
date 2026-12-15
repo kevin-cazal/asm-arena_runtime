@@ -19,8 +19,11 @@
 //   programme), l'instruction tourne avec ce nombre : une valeur là où on lit, l'adresse
 //   d'une case là où on écrit, un décalage pour un saut, un numéro pour un appel système.
 //   Un programme planté redémarre à sa position de départ après respawnDelay cycles, avec
-//   son code d'origine. Un mot de code lu comme un nombre (LD, SET rX @N) vaut −1 : ce n'est
-//   jamais une couleur, et un programme qui lit la mémoire voit où est du code.
+//   son code d'origine.
+// - Un opcode est aussi un nombre (Kevin, 15/12) : SET = −1, INC = −2, … dans l'ordre de la
+//   table (CODE_OP). Lu avec LD il donne ce nombre ; écrit dans une case (ST, SET @N #-1), le
+//   nombre est exécuté comme cet opcode. Un mot d'opérande (r1, pc, random) se lit −100 : ce
+//   n'est ni une couleur ni un opcode.
 // - Un programme occupe au plus un quart de la mémoire (tailleMax : 16, 32 ou 64 cases) ;
 //   l'assembleur accepte le code, l'arène refuse de le poser.
 // - Les départs : `departs: "fixe"` pose la couleur 1 en case 0 et la couleur 2 au milieu ;
@@ -80,6 +83,11 @@ export function departs(size, mode = "fixe", rand = null, { murs = [], zone = nu
 }
 
 // Les appels système : leur numéro, le mot affiché par l'arène, leur coût en cycles.
+// Le numéro de chaque opcode : −1 pour le premier de la table, −2 pour le suivant…
+export const CODE_OP = {};
+export const OP_DE_CODE = {};
+// (rempli juste après INSTRUCTIONS)
+
 export const SYSCALLS = {
   random: { num: 1, label: "aléatoire", cycles: () => 4 },
   fork: { num: 2, label: "clone", cycles: () => 20 },
@@ -127,6 +135,7 @@ export const INSTRUCTIONS = {
   // le temps de l'appel ; l'effet arrive à la fin du blocage.
   SYS: { args: [["s"]], roles: ["s"], run(c, call) { c.syscall(call.value); } },
 };
+Object.keys(INSTRUCTIONS).forEach((op, k) => { CODE_OP[op] = -(k + 1); OP_DE_CODE[-(k + 1)] = op; });
 
 // Les registres au départ d'un programme, et le libellé de chacun (ui.js l'affiche
 // tant que le programme n'a pas écrit dans le registre).
@@ -223,9 +232,10 @@ export function texteOperande(a) {
   if (a.type === "s") return a.value;
   return a.type + a.value;
 }
-// Un mot de la mémoire en texte : un nombre, un opcode, un opérande.
+// Un mot de la mémoire en texte : un nombre, un opcode, un opérande. Un nombre qui est le
+// numéro d'un opcode s'affiche comme cet opcode.
 export function texteMot(w) {
-  if (typeof w === "number") return String(w);
+  if (typeof w === "number") return OP_DE_CODE[w] || String(w);
   if (w && w.op) return w.op;
   if (w && w.arg) return texteOperande(w.arg);
   return String(w);
@@ -404,7 +414,8 @@ export class Arena {
       return;
     }
     if (proc.state !== "running") return;
-    const word = this.cells[proc.pc];
+    let word = this.cells[proc.pc];
+    if (typeof word === "number" && OP_DE_CODE[word]) word = { op: OP_DE_CODE[word] };   // un numéro d'opcode écrit par un programme
     if (!word || typeof word !== "object" || !word.op || !INSTRUCTIONS[word.op]) {
       this.crash(proc, `la case ${proc.pc} contient ${texteMot(word)}, pas une instruction`);
       return;
@@ -492,10 +503,12 @@ export class Arena {
     this.events.push({ cycle: this.cycle, color: proc.color, kind: "fork" });
   }
 
-  // Lire une case comme un nombre : un opcode ou un opérande vaut −1 pour un LD.
+  // Lire une case comme un nombre : un opcode vaut son numéro, un opérande −100.
   readNumberAt(addr) {
     const v = this.cells[this.wrap(addr)];
-    return typeof v === "number" ? v : -1;      // un mot de code (opcode, opérande) se lit −1
+    if (typeof v === "number") return v;
+    if (v && v.op) return CODE_OP[v.op];
+    return -100;
   }
 
   crash(proc, detail) {

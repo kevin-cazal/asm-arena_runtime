@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Arena, assemble, AssembleError, format, texteMot, tailleCode, tailleMax, departs, rng } from "../js/vm.js";
+import { Arena, assemble, AssembleError, format, texteMot, tailleCode, tailleMax, departs, rng, CODE_OP } from "../js/vm.js";
 import { BOTS } from "../js/bots.js";
 
 const src = (...lines) => lines.join("\n");
@@ -157,7 +157,7 @@ test("LD lit un nombre, CMP compare, et une boucle compte le territoire", () => 
   assert.equal(p.state, "stopped");
   assert.equal(p.crashes, 0);
   assert.equal(a.score(1), 39 + 10);
-  assert.equal(p.regs[3], 10);          // les cases qui contiennent sa couleur ; son code se lit −1
+  assert.equal(p.regs[3], 10);          // les cases qui contiennent sa couleur ; son code se lit en nombres négatifs
 });
 
 test("CMP pose sr (Z, N) sans changer les registres ; INC, DEC, ADD, SUB le posent aussi ; JZ, JNZ, JLT, JGE sautent dessus", () => {
@@ -364,4 +364,21 @@ test("le bot 3 cherche l'adversaire quand les départs sont au hasard, et s'arr�
     plantages += e.crashes;      // (son score varie : un élève qui peint 60 cases peut écraser son code)
   }
   assert.ok(plantages >= 3, `l'élève naïf a planté ${plantages} fois sur cinq matchs`);   // un élève qui finit avant l'arrivée du saboteur ne plante pas
+});
+
+test("un opcode est un nombre : LD le lit, un programme peut écrire un JMP qui s'exécute ; un opérande se lit −100", () => {
+  const a = new Arena({ cycles: 200 });
+  // le code : LD r2 r1 lit la case 0 (le LD lui-même, −13) ; puis un JMP −7 écrit en cases 20 et 21 (+0 : il boucle sur lui-même)
+  const p = a.spawn(1, assemble(src("SET r1 #0", "LD r2 r1", "SET @20 #-7", "SET @21 #0", "SET pc r3", "STP")), 0);
+  assert.equal(CODE_OP.SET, -1); assert.equal(CODE_OP.STP, -14);
+  a.step(); a.step();
+  assert.equal(p.regs[2], CODE_OP.SET);                       // la case 0 est un SET : −1
+  assert.equal(a.readNumberAt(1), -100);                      // la case 1 est l'opérande r1
+  assert.equal(a.readNumberAt(2), -100);                      // la case 2 est l'opérande #0 : un mot d'opérande, pas un nombre écrit
+  a.step(); a.step();
+  assert.equal(a.cells[20], -7); assert.equal(texteMot(a.cells[20]), "JMP");
+  p.regs[3] = 20; a.step();                                   // SET pc r3 : saute sur le JMP écrit
+  a.step(); a.step();
+  assert.equal(p.state, "running"); assert.equal(p.pc, 20);   // JMP +0 : il tourne sur place, sans planter
+  assert.equal(p.crashes, 0);
 });

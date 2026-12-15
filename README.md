@@ -34,9 +34,11 @@ en occupe trois ; r1 au départ est la taille du programme en cases. Un nombre �
 programme sur une case d'opérande est pris tel quel (une valeur là où on lit, l'adresse d'une
 case là où on écrit, un décalage pour un saut) ; un opcode à la place d'un opérande plante.
 Les murs (hachurés) font planter celui qui y écrit ; la zone à tenir (pointillés) n'accepte que
-les écritures de la couleur qui a écrit son verrou (sa première case). Un mot de code lu comme
-un nombre (`LD`, `SET rX @N`) vaut −1 : jamais une couleur, et un programme qui lit la mémoire
-voit où est du code (le bot 3 s'en sert pour trouver l'adversaire).
+les écritures de la couleur qui a écrit son verrou (sa première case). **Un opcode est un
+nombre** (colonne « Numéro » de la table, Kevin 15/12) : lu avec `LD` il donne ce nombre ; un
+programme qui écrit −7 puis un décalage dans deux cases y pose un `JMP`, qui s'exécute. Un mot
+d'opérande (`r1`, `pc`, `random`) se lit −100 : ni une couleur ni un opcode. Le bot 3 cherche
+une case qui ne vaut pas 0 pour trouver l'adversaire.
 
 La caméra (`Spectacle`, les deux pages) : molette pour zoomer autour du pointeur, glisser pour
 déplacer, double clic ou « tout » pour revenir à la mémoire entière, boutons − et +. Dézoomée
@@ -49,25 +51,25 @@ Une instruction = un cycle, pour l'instant. La table de référence (Kevin, 10/1
 montrée dans la conversation à chaque changement d'instruction). ISZ et ISN ont disparu le
 10/12 au profit de CMP et des sauts conditionnels.
 
-| Instruction | Paramètres | Cycles | Description |
-|---|---|---|---|
-| `SET dst src` | `dst` : `rN`, `@N` ou `pc` ; `src` : `rN`, `@N`, `#N` ou `pc` | 1 | copie `src` dans `dst` ; `SET pc …` saute à cette adresse |
-| `INC r` | `rN` | 1 | `r` = `r` + 1 |
-| `DEC r` | `rN` | 1 | `r` = `r` − 1 |
-| `ADD r x` | `rN` ; `rN` ou `#N` | 1 | `r` = `r` + `x` |
-| `SUB r x` | `rN` ; `rN` ou `#N` | 1 | `r` = `r` − `x` |
-| `CMP a b` | `rN` ; `rN` ou `#N` | 1 | pose `sr` sur a − b sans rien changer : Z si égaux, N si a < b |
-| `JMP cible` | une étiquette (`boucle`) ou `+N` / `-N` | 1 | saute à la cible |
-| `JZ cible` | étiquette ou décalage | 1 | saute si `sr` a Z (le dernier résultat vaut 0) |
-| `JNZ cible` | étiquette ou décalage | 1 | saute si `sr` n'a pas Z |
-| `JLT cible` | étiquette ou décalage | 1 | saute si `sr` a N (le dernier résultat est négatif) |
-| `JGE cible` | étiquette ou décalage | 1 | saute si `sr` n'a pas N |
-| `ST rX rY` | `rN`, `rN` | 1 | écrit `rX` à l'adresse `rY` (depuis le départ) : la case prend la couleur |
-| `LD rX rY` | `rN`, `rN` | 1 | lit la case d'adresse `rY` dans `rX` ; un mot de code se lit −1 |
-| `STP` | — | 1 | arrête le programme ; ses cases restent |
-| `SYS random` | — (résultat dans `r3`) | 4 | bloque le programme 4 cycles, puis `r3` reçoit un nombre de 0 à taille − 1 ; l'arène dit « aléatoire » |
-| `SYS fork` | — (`r3` reçoit 1 dans l'original, 0 dans le clone, −1 si refusé) | 20 | bloque 20 cycles, puis un clone exécute le même code à partir de l'instruction suivante ; 4 programmes par couleur au plus ; l'arène dit « clone » |
-| `SYS memset` | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
+| Instruction | Numéro | Paramètres | Cycles | Description |
+|---|---|---|---|---|
+| `SET dst src` | −1 | `dst` : `rN`, `@N` ou `pc` ; `src` : `rN`, `@N`, `#N` ou `pc` | 1 | copie `src` dans `dst` ; `SET pc …` saute à cette adresse |
+| `INC r` | −2 | `rN` | 1 | `r` = `r` + 1 |
+| `DEC r` | −3 | `rN` | 1 | `r` = `r` − 1 |
+| `ADD r x` | −4 | `rN` ; `rN` ou `#N` | 1 | `r` = `r` + `x` |
+| `SUB r x` | −5 | `rN` ; `rN` ou `#N` | 1 | `r` = `r` − `x` |
+| `CMP a b` | −6 | `rN` ; `rN` ou `#N` | 1 | pose `sr` sur a − b sans rien changer : Z si égaux, N si a < b |
+| `JMP cible` | −7 | une étiquette (`boucle`) ou `+N` / `-N` | 1 | saute à la cible |
+| `JZ cible` | −8 | étiquette ou décalage | 1 | saute si `sr` a Z (le dernier résultat vaut 0) |
+| `JNZ cible` | −9 | étiquette ou décalage | 1 | saute si `sr` n'a pas Z |
+| `JLT cible` | −10 | étiquette ou décalage | 1 | saute si `sr` a N (le dernier résultat est négatif) |
+| `JGE cible` | −11 | étiquette ou décalage | 1 | saute si `sr` n'a pas N |
+| `ST rX rY` | −12 | `rN`, `rN` | 1 | écrit `rX` à l'adresse `rY` (depuis le départ) : la case prend la couleur |
+| `LD rX rY` | −13 | `rN`, `rN` | 1 | lit la case d'adresse `rY` dans `rX` ; un opcode se lit par son numéro, un opérande −100 |
+| `STP` | −14 | — | 1 | arrête le programme ; ses cases restent |
+| `SYS random` | −15 | — (résultat dans `r3`) | 4 | bloque le programme 4 cycles, puis `r3` reçoit un nombre de 0 à taille − 1 ; l'arène dit « aléatoire » |
+| `SYS fork` | −15 | — (`r3` reçoit 1 dans l'original, 0 dans le clone, −1 si refusé) | 20 | bloque 20 cycles, puis un clone exécute le même code à partir de l'instruction suivante ; 4 programmes par couleur au plus ; l'arène dit « clone » |
+| `SYS memset` | −15 | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
 
 Un appel système bloque le programme qui l'appelle : il n'exécute rien et ne peint rien
 pendant ce temps, les autres continuent ; son effet arrive à la fin du blocage. `SYS random`
