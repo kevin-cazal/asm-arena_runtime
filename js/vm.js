@@ -40,9 +40,32 @@
 //   case est le verrou ; tant qu'une couleur l'a écrit (valeur non nulle), elle seule
 //   écrit dans la zone, les autres écritures y sont refusées.
 //
+// - Le mode libre (Kevin, 15/12) : un seul programme, 8 192 cases, 128 par ligne, pas de match
+//   (cycles infinis, pas de fautif). Le début de la mémoire est l'écran et le clavier (LIBRE) :
+//   TEXTE (0, 40 × 25 codes de caractères), TUILES (1024, 32 × 24 couleurs de 0 à 15), CLAVIER
+//   (1792, la dernière touche tapée, 0 si rien), TOUCHES (1793, les touches tenues : 1 haut,
+//   2 bas, 4 gauche, 8 droite, 16 espace). Le code est posé en PROG (2048) ; les adresses se
+//   comptent depuis 0 (le départ vaut 0), r1 vaut PROG + taille du code. Appels système du mode
+//   libre : lisc (attend une touche, r3), lisn (attend un nombre puis Entrée, r3), ecrisc (écrit
+//   r0 comme caractère au curseur), ecrisn (écrit r0 en décimal), image (attend la prochaine
+//   image de l'écran). Les noms TEXTE, TUILES, CLAVIER, TOUCHES, PROG sont acceptés par
+//   l'assembleur (#TEXTE, @TUILES). Directives : TXT "Bonjour" (les codes puis 0), NUM 3 1 4.
+//
 // Pas de dépendance : ce fichier tourne dans le navigateur et dans node --test.
 
-export const TAILLES = { petite: 64, moyenne: 128, grande: 256 };
+export const TAILLES = { petite: 64, moyenne: 128, grande: 256, libre: 8192 };
+
+// Le plan de la mémoire du mode libre.
+export const LIBRE = {
+  TEXTE: 0, TEXTE_COLS: 40, TEXTE_LIGNES: 25,
+  TUILES: 1024, TUILES_COLS: 32, TUILES_LIGNES: 24,
+  CLAVIER: 1792, TOUCHES: 1793, PROG: 2048,
+  TAILLE: 8192, COLONNES: 128, IMAGES_PAR_SECONDE: 30,
+};
+// Les noms que l'assembleur accepte à la place d'un nombre (#TEXTE, @TUILES).
+export const CONSTANTES = { TEXTE: LIBRE.TEXTE, TUILES: LIBRE.TUILES, CLAVIER: LIBRE.CLAVIER, TOUCHES: LIBRE.TOUCHES, PROG: LIBRE.PROG };
+// Les touches tenues (TOUCHES), un bit chacune.
+export const BITS_TOUCHES = { haut: 1, bas: 2, gauche: 4, droite: 8, espace: 16 };
 
 export const DEFAULTS = {
   memorySize: 128,
@@ -57,6 +80,7 @@ export const DEFAULTS = {
   murs: [],           // les cases où écrire plante
   zone: null,         // { debut, fin } : la zone à tenir, debut = la case du verrou
   departs: "fixe",    // "fixe" : cases 0 et taille/2 ; "hasard" : tirés avec la graine
+  libre: false,       // le mode libre : un programme, l'écran et le clavier en mémoire
 };
 
 // La taille maximale d'un programme : un quart de la mémoire.
@@ -92,6 +116,12 @@ export const SYSCALLS = {
   random: { num: 1, label: "aléatoire", cycles: () => 4 },
   fork: { num: 2, label: "clone", cycles: () => 20 },
   memset: { num: 3, label: "remplissage", cycles: (proc, opt) => 1 + Math.ceil(Math.min(Math.max(proc.regs[2], 0), opt.memsetMax) / 2) },
+  // le mode libre : lire et écrire sur l'écran, attendre une image (bloqué tant que rien n'arrive)
+  lisc: { num: 4, label: "lecture d'une touche", cycles: () => 1, libre: true },
+  lisn: { num: 5, label: "lecture d'un nombre", cycles: () => 1, libre: true },
+  ecrisc: { num: 6, label: "écriture", cycles: () => 1, libre: true },
+  ecrisn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
+  image: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
 };
 
 // mulberry32 : un générateur à graine, le même partout. Jamais Math.random dans le moteur.
@@ -171,6 +201,26 @@ export function assemble(source) {
     }
     const parts = text.split(/[\s,]+/).filter(Boolean);
     const op = parts[0].toUpperCase();
+    if (op === "TXT" || op === "NUM") {
+      // une directive : des nombres posés dans les cases, pas une instruction
+      let data;
+      if (op === "TXT") {
+        const t = text.slice(parts[0].length).trim();
+        const q = t.match(/^"([^"]*)"$/);
+        if (!q) throw new AssembleError(i + 1, `TXT attend un texte entre guillemets : TXT "Bonjour".`);
+        data = [...q[1]].map((ch) => ch.charCodeAt(0));
+        data.push(0);
+      } else {
+        data = parts.slice(1).map((raw) => {
+          if (!/^-?\d+$/.test(raw)) throw new AssembleError(i + 1, `NUM attend des nombres : NUM 3 1 4 ; « ${raw} » n'en est pas un.`);
+          return parseInt(raw, 10);
+        });
+        if (!data.length) throw new AssembleError(i + 1, `NUM attend au moins un nombre.`);
+      }
+      items.push({ op: null, data, line: i + 1, cell });
+      cell += data.length;
+      continue;
+    }
     if (op === "ISZ" || op === "ISN") {
       throw new AssembleError(i + 1, `« ${parts[0]} » n'existe plus : compare avec CMP (ou DEC, INC, ADD, SUB), puis saute avec JZ, JNZ, JLT ou JGE.`);
     }
@@ -182,17 +232,17 @@ export function assemble(source) {
     items.push({ op, rawArgs: parts.slice(1), line: i + 1, cell });
     cell += 1 + spec.args.length;
   }
-  const program = items.map((it) => ({
-    op: it.op, line: it.line, cell: it.cell,
-    args: it.rawArgs.map((raw, k) => parseOperand(raw, INSTRUCTIONS[it.op].args[k], labels, it.cell, it.line)),
-  }));
+  const program = items.map((it) => (it.op === null
+    ? { op: null, data: it.data, line: it.line, cell: it.cell, args: [] }
+    : { op: it.op, line: it.line, cell: it.cell,
+        args: it.rawArgs.map((raw, k) => parseOperand(raw, INSTRUCTIONS[it.op].args[k], labels, it.cell, it.line)) }));
   program.taille = cell;
   return program;
 }
 
-// La taille d'un programme en cases.
+// La taille d'un programme en cases (les directives comptent leurs nombres).
 export function tailleCode(program) {
-  return program.taille ?? program.reduce((n, i) => n + 1 + i.args.length, 0);
+  return program.taille ?? program.reduce((n, i) => n + (i.op === null ? i.data.length : 1 + i.args.length), 0);
 }
 
 function parseOperand(raw, allowed, labels, cell, line) {
@@ -212,7 +262,12 @@ function parseOperand(raw, allowed, labels, cell, line) {
     return { type: "p", value: 0 };
   }
   const prefix = raw[0];
-  const num = parseInt(raw.slice(1), 10);
+  const nom = raw.slice(1).toUpperCase();
+  if ("#@".includes(prefix) && labels[nom.toLowerCase()] !== undefined && allowed.includes(prefix)) {
+    // une étiquette comme valeur ou adresse : la case où elle est, comptée depuis le code
+    return { type: prefix, value: labels[nom.toLowerCase()], etiquette: true };
+  }
+  const num = CONSTANTES[nom] !== undefined && "#@".includes(prefix) ? CONSTANTES[nom] : parseInt(raw.slice(1), 10);
   if (!"r#@".includes(prefix) || Number.isNaN(num)) {
     throw new AssembleError(line, `« ${raw} » n'est pas un opérande : r0 (registre), #5 (valeur), @3 (adresse) ou pc.`);
   }
@@ -240,9 +295,10 @@ export function texteMot(w) {
   if (w && w.arg) return texteOperande(w.arg);
   return String(w);
 }
-// Une instruction en texte (l'opcode et ses opérandes).
+// Une instruction en texte (l'opcode et ses opérandes) ; une directive, ses nombres.
 export function format(instr) {
   if (typeof instr === "number") return String(instr);
+  if (instr.op === null) return `NUM ${instr.data.join(" ")}`;
   if (instr.arg) return texteOperande(instr.arg);
   return [instr.op, ...(instr.args || []).map(texteOperande)].join(" ");
 }
@@ -261,6 +317,8 @@ export class Arena {
     this.cycle = 0;
     this.finished = false;
     this.random = rng(this.opt.seed);
+    // Le mode libre : le curseur de l'écran texte, les touches, le compteur d'images.
+    this.curseur = 0; this.images = 0; this.saisie = null;
     // Les départs des deux couleurs : un générateur à part, pour que SYS random tire la
     // même suite quel que soit le mode de départ.
     this.starts = departs(this.size, this.opt.departs, rng((this.opt.seed ^ 0x5bd1e995) >>> 0), { murs: this.opt.murs || [], zone: this.opt.zone });
@@ -274,15 +332,21 @@ export class Arena {
     return this.spawn(color, program, this.starts[color - 1], name);
   }
 
+  // Le mode libre : le programme est posé en PROG, ses adresses se comptent depuis 0.
+  poserLibre(program, name = "toi") {
+    const p = this.spawn(1, program, 0, name, LIBRE.PROG);
+    return p;
+  }
+
   // Pose un programme : couleur 1 ou 2, source assemblée, position de départ. Un programme
   // plus grand qu'un quart de la mémoire est refusé.
-  spawn(color, program, start, name) {
+  spawn(color, program, start, name, base = null) {
     if (tailleCode(program) > tailleMax(this.size)) {
       throw new Error(`Le programme occupe ${tailleCode(program)} cases ; ${tailleMax(this.size)} au plus dans une mémoire de ${this.size} cases.`);
     }
     const proc = {
-      color, name: name || `programme ${color}`, program, start: this.wrap(start),
-      pc: this.wrap(start), regs: new Array(this.opt.registers).fill(0), written: new Set(),
+      color, name: name || `programme ${color}`, program, start: this.wrap(start), base: this.wrap(base === null ? start : base),
+      pc: this.wrap(base === null ? start : base), regs: new Array(this.opt.registers).fill(0), written: new Set(),
       flags: { z: false, n: false },
       state: "running", respawnAt: null, crashes: 0, trace: [], clone: false, block: null,
     };
@@ -296,7 +360,7 @@ export class Arena {
   initRegs(proc) {
     proc.regs.fill(0);
     proc.regs[0] = proc.color;
-    proc.regs[1] = tailleCode(proc.program);
+    proc.regs[1] = this.wrap(proc.base - proc.start) + tailleCode(proc.program);   // la première case libre
     proc.regs[2] = proc.start;
     proc.written.clear();
     proc.flags = { z: false, n: false };
@@ -307,14 +371,18 @@ export class Arena {
     return this.wrap(proc.pc - proc.start);
   }
 
-  // Le code en mémoire : l'opcode, puis une case par opérande.
+  // Le code en mémoire : l'opcode, puis une case par opérande ; une directive, ses nombres.
   loadCode(proc) {
     for (const instr of proc.program) {
-      const a = this.wrap(proc.start + instr.cell);
+      const a = this.wrap(proc.base + instr.cell);
+      if (instr.op === null) {
+        instr.data.forEach((v, k) => { const c = this.wrap(a + k); this.cells[c] = v; this.owner[c] = proc.color; });
+        continue;
+      }
       this.cells[a] = { op: instr.op, line: instr.line };
       this.owner[a] = proc.color;
       instr.args.forEach((arg, k) => {
-        const b = this.wrap(proc.start + instr.cell + 1 + k);
+        const b = this.wrap(proc.base + instr.cell + 1 + k);
         this.cells[b] = { arg, line: instr.line };
         this.owner[b] = proc.color;
       });
@@ -427,29 +495,41 @@ export class Arena {
     proc.trace.push({ cycle: this.cycle, addr: pc, text: [word.op, ...args.map(texteOperande)].join(" "), regs: proc.regs.slice(), flags: { ...proc.flags } });
     if (proc.trace.length > this.opt.traceLength) proc.trace.shift();
     let next = pc + 1 + args.length;
+    // une étiquette se compte depuis le code (proc.base) ; en mode libre le code n'est pas en 0
+    const dep = (a) => (a.etiquette ? this.wrap(proc.base - proc.start) : 0);
     const ctx = {
       proc,
       get: (a) => {
-        if (a.type === "#") return a.value;
+        if (a.type === "#") return a.value + dep(a);
         if (a.type === "r") return proc.regs[a.value];
         if (a.type === "p") return this.wrap(pc - proc.start);
-        return this.readNumberAt(proc.start + a.value);
+        return this.readNumberAt(proc.start + a.value + dep(a));
       },
       set: (a, value, setFlags) => {
         if (a.type === "r") { proc.regs[a.value] = value; proc.written.add(a.value); }
         else if (a.type === "p") next = proc.start + value;
-        else this.write(proc.start + a.value, value, proc.color, proc);
+        else this.write(proc.start + a.value + dep(a), value, proc.color, proc);
         if (setFlags) ctx.flags(value);
       },
       flags: (d) => { proc.flags = { z: d === 0, n: d < 0 }; },
       syscall: (name) => {
         const call = SYSCALLS[name];
+        if (call.libre && !this.opt.libre) { this.crash(proc, `SYS ${name} : pas d'écran dans un match`); return; }
+        this.events.push({ cycle: this.cycle, color: proc.color, kind: "syscall", detail: name });
+        if (name === "ecrisc" || name === "ecrisn") {
+          // écrire ne bloque pas : un cycle, comme une instruction
+          if (name === "ecrisc") this.ecrireCar(proc.regs[0], proc.color);
+          else for (const ch of String(proc.regs[0])) this.ecrireCar(ch.charCodeAt(0), proc.color);
+          return;
+        }
         proc.state = "blocked";
         proc.block = { name, label: call.label, until: this.cycle + call.cycles(proc, this.opt), resume: this.wrap(pc + 1 + args.length), started: this.cycle };
         if (name === "memset") {
           proc.block.band = { addr: proc.regs[1], n: Math.min(Math.max(proc.regs[2], 0), this.opt.memsetMax), value: proc.regs[0], done: 0 };
         }
-        this.events.push({ cycle: this.cycle, color: proc.color, kind: "syscall", detail: name });
+        if (name === "lisc") { proc.block.attente = "touche"; this.cells[LIBRE.CLAVIER] = 0; }
+        if (name === "lisn") { proc.block.attente = "nombre"; this.saisie = { texte: "", valeur: 0, fini: false, couleur: proc.color }; }
+        if (name === "image") { proc.block.attente = "image"; proc.block.image = this.images; }
       },
       write: (offset, value) => this.write(proc.start + offset, value, proc.color, proc),
       readNumber: (offset) => this.readNumberAt(proc.start + offset),
@@ -465,6 +545,16 @@ export class Arena {
   // leur effet à la fin du blocage.
   stepBlocked(proc) {
     const b = proc.block;
+    if (b.attente === "touche") {
+      const code = this.cells[LIBRE.CLAVIER];
+      if (typeof code !== "number" || code === 0) return;
+      proc.regs[3] = code; proc.written.add(3); this.cells[LIBRE.CLAVIER] = 0;
+    } else if (b.attente === "nombre") {
+      if (this.saisie === null || !this.saisie.fini) return;
+      proc.regs[3] = this.saisie.valeur; proc.written.add(3); this.saisie = null;
+    } else if (b.attente === "image") {
+      if (this.images <= b.image) return;
+    }
     if (b.band) {
       for (let k = 0; k < 2 && b.band.done < b.band.n; k++, b.band.done++) {
         this.write(proc.start + b.band.addr + b.band.done, b.band.value, proc.color, proc);
@@ -482,6 +572,37 @@ export class Arena {
     proc.pc = b.resume;
     proc.block = null;
   }
+
+  // ─── L'écran et le clavier du mode libre ─────────────────────────────────
+  // Écrit un caractère au curseur de l'écran texte : 10 va à la ligne, 8 efface, les autres
+  // codes s'affichent ; en bas de l'écran, tout remonte d'une ligne.
+  ecrireCar(code, color = 1) {
+    const L = LIBRE, cols = L.TEXTE_COLS, n = cols * L.TEXTE_LIGNES;
+    if (code === 10) this.curseur = (Math.floor(this.curseur / cols) + 1) * cols;
+    else if (code === 8) { if (this.curseur > 0) { this.curseur -= 1; this.cells[L.TEXTE + this.curseur] = 0; } }
+    else { this.cells[L.TEXTE + this.curseur] = code; this.owner[L.TEXTE + this.curseur] = color; this.curseur += 1; }
+    if (this.curseur >= n) {
+      for (let i = 0; i < n - cols; i++) { this.cells[L.TEXTE + i] = this.cells[L.TEXTE + i + cols]; this.owner[L.TEXTE + i] = this.owner[L.TEXTE + i + cols]; }
+      for (let i = n - cols; i < n; i++) { this.cells[L.TEXTE + i] = 0; this.owner[L.TEXTE + i] = 0; }
+      this.curseur -= cols;
+    }
+  }
+  // Une touche tapée (la page l'appelle) : pendant une lecture de nombre, les chiffres
+  // s'affichent et Entrée termine ; sinon la case CLAVIER reçoit le code.
+  touche(code) {
+    if (this.saisie && !this.saisie.fini) {
+      const s = this.saisie;
+      if (code === 10) { s.valeur = parseInt(s.texte, 10) || 0; s.fini = true; this.ecrireCar(10, s.couleur); }
+      else if (code === 8) { if (s.texte.length) { s.texte = s.texte.slice(0, -1); this.ecrireCar(8, s.couleur); } }
+      else if ((code >= 48 && code <= 57) || (code === 45 && !s.texte.length)) { if (s.texte.length < 9) { s.texte += String.fromCharCode(code); this.ecrireCar(code, s.couleur); } }
+      return;
+    }
+    this.cells[LIBRE.CLAVIER] = code;
+  }
+  // Les touches tenues (la page les met à jour) : les bits de TOUCHES.
+  tenues(bits) { this.cells[LIBRE.TOUCHES] = bits; }
+  // Une nouvelle image de l'écran : les programmes qui l'attendaient repartent au prochain cycle.
+  image() { this.images += 1; }
 
   // Le clone : même code, même départ, il continue à l'instruction qui suit SYS fork.
   // r3 vaut 0 dans le clone et 1 dans l'original (ce que fork rend à chacun).
@@ -527,7 +648,7 @@ export class Arena {
 
   respawn(proc) {
     this.initRegs(proc);
-    proc.pc = proc.start;
+    proc.pc = proc.base;
     proc.state = "running";
     proc.respawnAt = null;
     this.loadCode(proc);

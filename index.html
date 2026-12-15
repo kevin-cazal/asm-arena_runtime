@@ -10,7 +10,7 @@
 <body>
 <header class="barre">
   <span class="titre">Territoire</span>
-  <label>Adversaire <select id="bot"></select></label>
+  <label id="choix-bot">Adversaire <select id="bot"></select></label>
   <button id="assembler" type="button">Assembler</button>
   <button id="lancer" type="button" class="primaire">Lancer</button>
   <button id="pas" type="button">Pas à pas</button>
@@ -36,6 +36,11 @@
     <div class="hud">
       <div class="noms"><span id="hud-a"></span><span id="hud-b"></span></div>
       <div class="barre-terr" id="terr"><div class="a" id="terr-a"></div><div class="b" id="terr-b"></div><div class="front" id="front"></div></div>
+    </div>
+    <div id="ecran" class="ecran" hidden aria-label="L'écran : texte et tuiles ; clique dessus pour lui donner le clavier">
+      <canvas id="ecran-texte" width="320" height="200"></canvas>
+      <canvas id="ecran-tuiles" width="256" height="192"></canvas>
+      <div class="ecran-aide">Clique sur l'écran pour lui donner le clavier · flèches et espace : touches tenues · le reste : touches tapées</div>
     </div>
     <canvas id="grille" width="960" height="480" aria-label="La mémoire, 16 cases par ligne"></canvas>
     <div id="bandeau"></div>

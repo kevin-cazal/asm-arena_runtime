@@ -69,6 +69,11 @@ montrée dans la conversation à chaque changement d'instruction). ISZ et ISN on
 | `STP` | −14 | — | 1 | arrête le programme ; ses cases restent |
 | `SYS random` | −15 | — (résultat dans `r3`) | 4 | bloque le programme 4 cycles, puis `r3` reçoit un nombre de 0 à taille − 1 ; l'arène dit « aléatoire » |
 | `SYS fork` | −15 | — (`r3` reçoit 1 dans l'original, 0 dans le clone, −1 si refusé) | 20 | bloque 20 cycles, puis un clone exécute le même code à partir de l'instruction suivante ; 4 programmes par couleur au plus ; l'arène dit « clone » |
+| `SYS lisc` | −15 | — (résultat dans `r3`) | 1 + l'attente | mode libre : bloque jusqu'à une touche tapée, `r3` reçoit son code ; la case CLAVIER est vidée |
+| `SYS lisn` | −15 | — (résultat dans `r3`) | 1 + l'attente | mode libre : bloque jusqu'à un nombre tapé puis Entrée (les chiffres s'affichent au curseur), `r3` le reçoit |
+| `SYS ecrisc` | −15 | `r0` = le code du caractère | 1 | mode libre : écrit `r0` au curseur de l'écran texte ; 10 va à la ligne, 8 efface ; en bas, l'écran remonte |
+| `SYS ecrisn` | −15 | `r0` = le nombre | 1 | mode libre : écrit `r0` en décimal au curseur |
+| `SYS image` | −15 | — | 1 + l'attente | mode libre : bloque jusqu'à la prochaine image de l'écran (30 par seconde) |
 | `SYS memset` | −15 | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
 
 Un appel système bloque le programme qui l'appelle : il n'exécute rien et ne peint rien
@@ -77,7 +82,10 @@ tire ses nombres d'un générateur à graine (`seed` dans les options de l'arèn
 à chaque match) : un match est rejouable. Un clone qui plante meurt sans redémarrer ; un clone
 encore en cours à la fin du match rend sa couleur fautive.
 
-Opérandes : `r0` registre, `#5` valeur, `@3` adresse depuis le départ, `pc`. Les commentaires
+Opérandes : `r0` registre, `#5` valeur, `@3` adresse depuis le départ, `pc` ; `#nom` ou `@nom` avec une
+étiquette (sa case, comptée depuis le code) ou un nom du mode libre (TEXTE, TUILES, CLAVIER, TOUCHES,
+PROG). Directives : `TXT "Bonjour"` pose les codes des lettres puis un 0, `NUM 3 1 4` des nombres ;
+une étiquette devant donne leur adresse. Les commentaires
 commencent par `;`. Un programme qui fait le tour de la mémoire finit par écraser son propre code.
 
 Bot 3 (« le rouleau ») ne s'arrête jamais : avec la règle « pas de STP = fautif » il perd toujours,
@@ -85,6 +93,27 @@ et il repeint les cases d'un élève qui s'est arrêté. Il est en attente d'une
 
 À venir (partie 2 du sujet) : `SYS` et ses appels (`random` → « aléatoire », `fork` → « clone »,
 `memset` → « remplissage »), les murs, les cartes.
+
+## Le mode libre (15 décembre 2026)
+
+`?mode=libre` (ou `mode: libre` dans `runtime.params.steps`) : un seul programme, pas de match
+(cycles infinis, pas de fautif), une mémoire de 8 192 cases sur 128 colonnes (la caméra dézoomée
+ne montre que les couleurs), 2 048 cases de code au plus. Le plan de la mémoire (`LIBRE` dans
+vm.js), choisi par Kevin le 15/12 (page « ASM Partie 3 mode libre ») :
+
+| Cases | Nom | Quoi |
+|---|---|---|
+| 0 … 999 | `TEXTE` | l'écran texte, 40 × 25 : une case = le code d'un caractère (65 = A, 32 = espace, 0 = rien) ; police 8 × 8 intégrée (`js/police.js`, tirée de DejaVu Sans Mono) ; curseur géré par la machine |
+| 1024 … 1791 | `TUILES` | l'écran de tuiles, 32 × 24 : une case = une couleur de 0 à 15 (`PALETTE` dans ecran.js : noir, bleu nuit, prune, vert foncé, brun, gris foncé, gris clair, blanc, rouge, orange, jaune, vert, bleu, lavande, rose, pêche) |
+| 1792 | `CLAVIER` | le code de la dernière touche tapée, 0 quand rien ; `SYS lisc` la lit et la vide |
+| 1793 | `TOUCHES` | les touches tenues, un bit chacune : 1 haut, 2 bas, 4 gauche, 8 droite, 16 espace |
+| 2048 … | `PROG` | le code, posé ici ; les adresses se comptent depuis 0, `r1` vaut la première case libre après le code, `r2` vaut 0 |
+
+Le panneau « écran » (index.html, `js/ecran.js`) dessine les deux écrans depuis la mémoire à chaque
+image et prend le clavier quand on clique dessus (cadre bleu). La page donne une image à l'arène
+30 fois par seconde (`arena.image()`) : `SYS image` attend la suivante, c'est la boucle d'un jeu.
+Le curseur de vitesse va jusqu'à 20 000 cycles par seconde. Quand tous les programmes sont
+arrêtés, la boucle s'arrête (« Programme arrêté (STP) »).
 
 ## Les fichiers
 

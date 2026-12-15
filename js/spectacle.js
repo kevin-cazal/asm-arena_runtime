@@ -45,7 +45,7 @@ export class Spectacle {
   // Un nouveau match depuis la fabrique, avancé sans écran jusqu'au cycle `jusquA`.
   attacher(fabrique, jusquA = 0) {
     this.fabrique = fabrique;
-    this.decisif = this.reperer().decisif;
+    this.decisif = this.o.libre ? -1 : this.reperer().decisif;
     this.arena = fabrique();
     this.suivi = new Suivi(this.arena);
     const g = this.el.canvas;
@@ -216,14 +216,15 @@ export class Spectacle {
         tampon("CLONE REFUSÉ", c.x, c.y, "#9aa5c1"); this.commenter(`${qui} demande un clone de trop : refusé`);
       } else if (e.kind === "syscall") {
         if (s) s.appel();
-        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE" };
-        tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
+        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", lisc: "TOUCHE ?", lisn: "NOMBRE ?", image: "IMAGE" };
+        if (!this.o.libre || e.detail !== "ecrisc" && e.detail !== "ecrisn") tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
         this.focaliser(cell, e.detail === "memset" ? 1.8 : 2.2, e.detail === "memset" ? 1800 : 1200);
         this.commenter(`${qui} appelle ${e.detail} : bloqué pendant l'appel`);
       } else if (e.kind === "faulty") {
         this.commenter(`${qui} n'a jamais atteint STP : fautif, ses cases ne comptent pas`);
       }
     }
+    if (this.o.libre) return;
     if (this.suivi.tete !== this.derniereTete && this.suivi.tete !== 0) {
       this.derniereTete = this.suivi.tete;
       this.commenter(`${this.nom(this.suivi.tete)} prend la tête`);
@@ -250,7 +251,7 @@ export class Spectacle {
     this.fx.maintenant = performance.now(); this.fx.trainee = !muet.actif;
     dessinerMemoire(el.canvas, a, this.cols, this.fx, this.vue());
     if (!muet.actif) this.particules.dessiner(el.canvas.getContext("2d"));
-    if (el.cycle) el.cycle.textContent = `cycle ${a.cycle} / ${a.opt.cycles}${this.ralenti ? " · ralenti" : ""}`;
+    if (el.cycle) el.cycle.textContent = Number.isFinite(a.opt.cycles) ? `cycle ${a.cycle} / ${a.opt.cycles}${this.ralenti ? " · ralenti" : ""}` : `cycle ${a.cycle}`;
     const s1 = a.score(1), s2 = a.score(2);
     const f1 = a.finished && a.finalScore(1) === 0 && s1 > 0, f2 = a.finished && a.finalScore(2) === 0 && s2 > 0;
     this.barres[1].vers(f1 ? 0 : s1); this.barres[2].vers(f2 ? 0 : s2); this.nombres[1].vers(f1 ? 0 : s1); this.nombres[2].vers(f2 ? 0 : s2);

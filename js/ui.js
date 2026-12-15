@@ -1,7 +1,8 @@
 // La page de l'arène : l'éditeur, la mémoire, les scores, les boutons. La machine est dans
 // vm.js, le spectacle (cases qui sautent, caméra, bandeau, écran de fin, sons) dans
 // spectacle.js, le même que le rejeu du tournoi.
-import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, tailleCode, tailleMax } from "./vm.js";
+import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, LIBRE, tailleCode, tailleMax } from "./vm.js";
+import { Ecran } from "./ecran.js";
 import { BOTS, bot } from "./bots.js";
 import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
@@ -25,6 +26,8 @@ let programme = null;
 // La durée du match et la taille de la mémoire : réglables par l'adresse (?cycles=1000,
 // ?memoire=petite) et par la plateforme (une étape).
 let cycles = DEFAULTS.cycles, memoire = DEFAULTS.memorySize, carte = "plaine", departs = "hasard";
+// Le mode : « match » (deux programmes, les bots) ou « libre » (un programme, l'écran, le clavier).
+let mode = "match";
 try {
   const q = new URLSearchParams(location.search);
   const c = Number(q.get("cycles"));
@@ -32,6 +35,7 @@ try {
   if (TAILLES[q.get("memoire")]) memoire = TAILLES[q.get("memoire")];
   if (CARTES[q.get("carte")]) carte = q.get("carte");
   if (["fixe", "hasard"].includes(q.get("departs"))) departs = q.get("departs");
+  if (q.get("mode") === "libre") mode = "libre";
 } catch { /* pas d'adresse : les réglages par défaut */ }
 
 const spectacle = new Spectacle(
@@ -40,6 +44,18 @@ const spectacle = new Spectacle(
     // les libellés sous les registres tant que le programme n'y a pas écrit, pc et sr
     regs: (p, arena) => p.regs.map((v, i) => `<span class="reg">r${i}=${v}${!p.written.has(i) && REGISTER_LABELS[i] ? `<small>${REGISTER_LABELS[i]}</small>` : ""}</span>`).join("")
       + `<span class="reg">pc=${arena.pcOf(p)}<small>case ${p.pc}</small></span><span class="reg">sr=${p.flags.z ? "Z" : p.flags.n ? "N" : "–"}<small>${p.flags.z ? "zéro" : p.flags.n ? "négatif" : "état"}</small></span>` });
+
+const ecran = new Ecran({ cadre: $("ecran"), texte: $("ecran-texte"), tuiles: $("ecran-tuiles") }, () => spectacle.arena);
+let derniereImage = 0;
+function appliquerMode() {
+  const libre = mode === "libre";
+  document.body.classList.toggle("mode-libre", libre);
+  $("ecran").hidden = !libre;
+  spectacle.cols = libre ? LIBRE.COLONNES : 16;
+  spectacle.o.libre = libre;
+  const v = $("vitesse");
+  if (libre) { v.max = 20000; v.min = 10; if (Number(v.value) < 100) v.value = 3000; } else { v.max = 200; v.min = 1; if (Number(v.value) > 200) v.value = 30; }
+}
 
 // ─── Sauvegarde ────────────────────────────────────────────────────────────
 function lire(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
@@ -74,10 +90,16 @@ function assembler() {
   try { prog = assemble(source.value); }
   catch (e) { if (e instanceof AssembleError) { montrerErreur(`Ligne ${e.line} : ${e.message}`); return null; } throw e; }
   if (prog.length === 0) { montrerErreur("Ton programme est vide : écris au moins une instruction."); return null; }
-  if (tailleCode(prog) > tailleMax(memoire)) { montrerErreur(`Ton programme occupe ${tailleCode(prog)} cases ; un programme en a ${tailleMax(memoire)} au plus (un quart de la mémoire).`); return null; }
+  const max = tailleMax(mode === "libre" ? LIBRE.TAILLE : memoire);
+  if (tailleCode(prog) > max) { montrerErreur(`Ton programme occupe ${tailleCode(prog)} cases ; un programme en a ${max} au plus (un quart de la mémoire).`); return null; }
   return prog;
 }
 function fabrique() {
+  if (mode === "libre") {
+    const a = new Arena({ libre: true, memorySize: LIBRE.TAILLE, columns: LIBRE.COLONNES, cycles: Infinity, seed });
+    if (programme) a.poserLibre(programme, NAMES[1]);
+    return a;
+  }
   const c = carteDe(carte);
   const a = new Arena({ cycles, seed, memorySize: memoire, murs: c.murs(memoire), zone: c.zone(memoire), departs });
   if (programme) a.poser(1, programme, NAMES[1]);
@@ -91,17 +113,19 @@ function reset(nouvelleGraine = true) {
   jeton.hidden = true;
   programme = assembler();
   if (nouvelleGraine) seed = Math.floor(Math.random() * 2 ** 31);   // hors du moteur : le match reste rejouable
+  appliquerMode();
   spectacle.attacher(fabrique);
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   $("hud-a").innerHTML = `<span style="color:${COLORS[1]}">${NAMES[1]}</span> <span class="n" id="n-a">0</span>`;
   $("hud-b").innerHTML = `<span class="n" id="n-b">0</span> <span style="color:${COLORS[2]}">${bot(botCourant).name}</span>`;
-  $("cycle").title = `${carteDe(carte).nom} · ${memoire} cases · départs ${departs === "hasard" ? "tirés au hasard" : "fixes"}`;
+  $("cycle").title = mode === "libre" ? `mode libre · ${LIBRE.TAILLE} cases · l'écran et le clavier en mémoire` : `${carteDe(carte).nom} · ${memoire} cases · départs ${departs === "hasard" ? "tirés au hasard" : "fixes"}`;
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   dessiner();
 }
 function dessiner() {
   spectacle.dessiner();
   const a = spectacle.arena;
+  if (mode === "libre") ecran.dessiner();
   $("traces").innerHTML = a.procs.map((p) => {
     const items = p.trace.map((t, i) => `<li class="${i === p.trace.length - 1 ? "derniere" : ""}">${t.cycle} · case ${t.addr} · ${t.text}</li>`).join("");
     return `<div><div style="color:${COLORS[p.color]}">${p.name}</div><ol>${items || "<li>—</li>"}</ol></div>`;
@@ -115,8 +139,16 @@ function pas() {
   if (fini) finir();
 }
 function boucle() {
+  if (mode === "libre") {
+    // une image de l'écran 30 fois par seconde : SYS image attend la suivante
+    const t = performance.now();
+    if (t - derniereImage >= 1000 / LIBRE.IMAGES_PAR_SECONDE) { derniereImage = t; spectacle.arena.image(); }
+  }
   const fini = spectacle.image(Number($("vitesse").value)); dessiner();
   if (fini) { arreter(); finir(); return; }
+  if (mode === "libre" && spectacle.arena.procs.length && spectacle.arena.procs.every((p) => p.state === "stopped" || p.state === "dead")) {
+    arreter(); toast("Programme arrêté (STP).", "succes", 1800); return;
+  }
   timer = requestAnimationFrame(boucle);
 }
 function lancer() {
@@ -148,7 +180,7 @@ $("lancer").addEventListener("click", lancer);
 $("son").addEventListener("click", () => { const coupe = sons.basculer(); $("son").textContent = coupe ? "son : coupé" : "son : actif"; if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
 $("son").textContent = sons.coupe ? "son : coupé" : "son : actif";
 document.addEventListener("keydown", (e) => {
-  if (e.target === source || e.target.tagName === "INPUT") return;
+  if (e.target === source || e.target.tagName === "INPUT" || e.target.closest("#ecran")) return;
   if (e.code === "Space") { e.preventDefault(); lancer(); }
 });
 
@@ -160,6 +192,7 @@ function reglerMatch(options) {
   if (TAILLES[o.memoire] && TAILLES[o.memoire] !== memoire) { memoire = TAILLES[o.memoire]; change = true; }
   if (CARTES[o.carte] && o.carte !== carte) { carte = o.carte; change = true; }
   if (["fixe", "hasard"].includes(o.departs) && o.departs !== departs) { departs = o.departs; change = true; }
+  if (["match", "libre"].includes(o.mode) && o.mode !== mode) { mode = o.mode; change = true; }
   if (o.bot && bot(o.bot).id !== botCourant) { botCourant = bot(o.bot).id; $("bot").value = botCourant; ecrire(STORAGE.bot, botCourant); change = true; }
   if (change) reset(true);
 }
