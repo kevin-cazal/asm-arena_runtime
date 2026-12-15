@@ -49,7 +49,13 @@
 //   libre : getc (attend une touche, r3), getn (attend un nombre puis Entrée, r3), putc (écrit
 //   r0 comme caractère au curseur), putn (écrit r0 en décimal), image (attend la prochaine
 //   image de l'écran). Les noms TEXTE, TUILES, CLAVIER, TOUCHES, PROG sont acceptés par
-//   l'assembleur (#TEXTE, @TUILES). Directives : TXT "Bonjour" (les codes puis 0), NUM 3 1 4.
+//   l'assembleur (#TEXTE, @TUILES). Directives : TXT "Bonjour" (les codes puis 0), NUM 3 1 4,
+//   BIN 00011000 (une ligne de bits, le nombre dans la case).
+// - Un sprite (Kevin, 15/12, d'après CHIP-8) : des cases qui se suivent, une par ligne, les 8
+//   bits de chaque case sont 8 tuiles. SYS sprite : r1 = l'adresse du sprite, r2 = son nombre
+//   de lignes, r3 = la case de la tuile du coin haut gauche (TUILES + y × 32 + x), r0 = la
+//   couleur ; un bit à 1 peint la tuile, un bit à 0 ne touche à rien ; la couleur 0 efface.
+//   Ni XOR ni collision. Coût : 1 cycle + une ligne par cycle.
 //
 // Pas de dépendance : ce fichier tourne dans le navigateur et dans node --test.
 
@@ -122,6 +128,7 @@ export const SYSCALLS = {
   putc: { num: 6, label: "écriture", cycles: () => 1, libre: true },
   putn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
   vsync: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
+  sprite: { num: 9, label: "sprite", cycles: (proc) => 1 + Math.min(Math.max(proc.regs[2], 0), 24), libre: true },
 };
 
 // mulberry32 : un générateur à graine, le même partout. Jamais Math.random dans le moteur.
@@ -201,10 +208,14 @@ export function assemble(source) {
     }
     const parts = text.split(/[\s,]+/).filter(Boolean);
     const op = parts[0].toUpperCase();
-    if (op === "TXT" || op === "NUM") {
+    if (op === "TXT" || op === "NUM" || op === "BIN") {
       // une directive : des nombres posés dans les cases, pas une instruction
       let data;
-      if (op === "TXT") {
+      if (op === "BIN") {
+        const bits = parts.slice(1).join("");
+        if (!/^[01]{1,16}$/.test(bits)) throw new AssembleError(i + 1, `BIN attend une ligne de bits, 0 et 1 : BIN 00011000.`);
+        data = [parseInt(bits, 2)];
+      } else if (op === "TXT") {
         const t = text.slice(parts[0].length).trim();
         const q = t.match(/^"([^"]*)"$/);
         if (!q) throw new AssembleError(i + 1, `TXT attend un texte entre guillemets : TXT "Bonjour".`);
@@ -530,6 +541,7 @@ export class Arena {
         if (name === "getc") { proc.block.attente = "touche"; this.cells[LIBRE.CLAVIER] = 0; }
         if (name === "getn") { proc.block.attente = "nombre"; this.saisie = { texte: "", valeur: 0, fini: false, couleur: proc.color }; }
         if (name === "vsync") { proc.block.attente = "vsync"; proc.block.image = this.images; }
+        if (name === "sprite") this.dessinerSprite(proc);
       },
       write: (offset, value) => this.write(proc.start + offset, value, proc.color, proc),
       readNumber: (offset) => this.readNumberAt(proc.start + offset),
@@ -585,6 +597,22 @@ export class Arena {
       for (let i = 0; i < n - cols; i++) { this.cells[L.TEXTE + i] = this.cells[L.TEXTE + i + cols]; this.owner[L.TEXTE + i] = this.owner[L.TEXTE + i + cols]; }
       for (let i = n - cols; i < n; i++) { this.cells[L.TEXTE + i] = 0; this.owner[L.TEXTE + i] = 0; }
       this.curseur -= cols;
+    }
+  }
+  // SYS sprite : les lignes du sprite (r1), r2 lignes, à la case r3 (une tuile), couleur r0.
+  // Un bit à 1 peint la tuile ; au bord de l'écran, le reste de la ligne est coupé.
+  dessinerSprite(proc) {
+    const L = LIBRE, lignes = Math.min(Math.max(proc.regs[2], 0), 24);
+    const coin = this.wrap(proc.regs[3]) - L.TUILES;
+    if (coin < 0 || coin >= L.TUILES_COLS * L.TUILES_LIGNES) return;
+    const x0 = coin % L.TUILES_COLS, y0 = Math.floor(coin / L.TUILES_COLS);
+    for (let r = 0; r < lignes; r++) {
+      const y = y0 + r; if (y >= L.TUILES_LIGNES) break;
+      const v = this.readNumberAt(proc.regs[1] + r) & 255;
+      for (let b = 0; b < 8; b++) {
+        const x = x0 + b; if (x >= L.TUILES_COLS) break;
+        if (v & (0x80 >> b)) this.write(L.TUILES + y * L.TUILES_COLS + x, proc.regs[0], proc.color, proc);
+      }
     }
   }
   // Une touche tapée (la page l'appelle) : pendant une lecture de nombre, les chiffres

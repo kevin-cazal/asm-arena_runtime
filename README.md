@@ -74,6 +74,7 @@ montrée dans la conversation à chaque changement d'instruction). ISZ et ISN on
 | `SYS putc` | −15 | `r0` = le code du caractère | 1 | mode libre : écrit `r0` au curseur de l'écran texte ; 10 va à la ligne, 8 efface ; en bas, l'écran remonte |
 | `SYS putn` | −15 | `r0` = le nombre | 1 | mode libre : écrit `r0` en décimal au curseur |
 | `SYS vsync` | −15 | — | 1 + l'attente | mode libre : bloque jusqu'à la prochaine image de l'écran (30 par seconde) |
+| `SYS sprite` | −15 | `r1` = adresse du sprite, `r2` = lignes (24 au plus), `r3` = case de la tuile du coin haut gauche, `r0` = couleur | 1 + une ligne par cycle | mode libre : chaque case du sprite est une ligne, ses 8 bits sont 8 tuiles ; un bit à 1 peint la tuile avec `r0`, un bit à 0 ne touche à rien ; la couleur 0 efface ; ni XOR ni collision (Kevin, 15/12, d'après CHIP-8) |
 | `SYS memset` | −15 | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
 
 Un appel système bloque le programme qui l'appelle : il n'exécute rien et ne peint rien
@@ -84,8 +85,9 @@ encore en cours à la fin du match rend sa couleur fautive.
 
 Opérandes : `r0` registre, `#5` valeur, `@3` adresse depuis le départ, `pc` ; `#nom` ou `@nom` avec une
 étiquette (sa case, comptée depuis le code) ou un nom du mode libre (TEXTE, TUILES, CLAVIER, TOUCHES,
-PROG). Directives : `TXT "Bonjour"` pose les codes des lettres puis un 0, `NUM 3 1 4` des nombres ;
-une étiquette devant donne leur adresse. Les commentaires
+PROG). Directives : `TXT "Bonjour"` pose les codes des lettres puis un 0, `NUM 3 1 4` des nombres,
+`BIN 00011000` une ligne de bits (le nombre 24, une ligne de sprite) ; une étiquette devant donne
+leur adresse. Les commentaires
 commencent par `;`. Un programme qui fait le tour de la mémoire finit par écraser son propre code.
 
 Bot 3 (« le rouleau ») ne s'arrête jamais : avec la règle « pas de STP = fautif » il perd toujours,

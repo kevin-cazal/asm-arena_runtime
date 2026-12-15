@@ -73,3 +73,19 @@ test("les touches tenues sont des bits dans TOUCHES ; un appel d'écran dans un 
   const q = m.spawn(1, assemble("SYS putc\nSTP"), 0);
   m.run(); assert.ok(q.crashes >= 1);
 });
+
+test("BIN pose une ligne de bits ; SYS sprite peint les bits à 1 avec r0 à partir de la tuile r3, une ligne par case", () => {
+  const a = libre();
+  const p = a.poserLibre(assemble(src("SET r0 #10", "SET r1 #oiseau", "SET r2 #3", "SET r3 #TUILES", "ADD r3 #65", "SYS sprite", "SET r0 #0", "SYS sprite", "SET r0 #7", "ADD r3 #4", "SYS sprite", "STP",
+                                      "oiseau:", "BIN 10000001", "BIN 01000010", "BIN 00111100")));
+  assert.deepEqual(p.program[12].data, [129]);
+  a.run(6);                                                       // jusqu'au premier SYS sprite (bloqué 4 cycles)
+  assert.equal(p.state, "blocked"); assert.equal(p.block.label, "sprite");
+  const tuile = (x, y) => a.cells[LIBRE.TUILES + y * 32 + x] || 0;
+  assert.equal(tuile(1, 2), 10); assert.equal(tuile(8, 2), 10); assert.equal(tuile(2, 3), 10); assert.equal(tuile(3, 4), 10); assert.equal(tuile(2, 2), 0);
+  a.run(100);
+  assert.equal(p.state, "stopped");
+  assert.equal(tuile(1, 2), 0);                                   // effacé avec la couleur 0
+  assert.equal(tuile(5, 2), 7); assert.equal(tuile(12, 2), 7);     // redessiné 4 tuiles plus loin, en blanc
+  assert.throws(() => assemble("BIN 0102"), (e) => /0 et 1/.test(e.message));
+});
