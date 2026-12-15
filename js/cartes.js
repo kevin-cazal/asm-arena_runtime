@@ -16,7 +16,8 @@ export const CARTES = {
   forteresse: {
     id: "forteresse", nom: "La forteresse",
     description: "Une zone à tenir au milieu : sa première case est le verrou ; celui qui l'écrit est seul à écrire dedans.",
-    murs: (taille) => [taille / 2 - 17, taille / 2 - 16, taille / 2 + 15, taille / 2 + 16].map((m) => m - 8),
+    // deux murs de chaque côté de la zone (15/12 : avant, un mur tombait sur le verrou)
+    murs: (taille) => [taille / 2 - 26, taille / 2 - 25, taille / 2 - 8, taille / 2 - 7],
     zone: (taille) => ({ debut: taille / 2 - 24, fin: taille / 2 - 9 }),
   },
 };

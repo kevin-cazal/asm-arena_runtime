@@ -65,6 +65,14 @@ function ecrire(k, v) { try { localStorage.setItem(k, v); } catch { /* navigatio
 for (const b of BOTS) { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; $("bot").appendChild(o); }
 $("bot").value = botCourant = Number(lire(STORAGE.bot, "1"));
 $("bot").addEventListener("change", () => { botCourant = Number($("bot").value); ecrire(STORAGE.bot, botCourant); reset(true); });
+// La mémoire et la carte : les menus suivent l'étape (reglerMatch) et l'élève peut les changer.
+$("memoire").addEventListener("change", () => { if (TAILLES[$("memoire").value]) { memoire = TAILLES[$("memoire").value]; reset(true); } });
+$("carte").addEventListener("change", () => { if (CARTES[$("carte").value]) { carte = $("carte").value; reset(true); } });
+function majMenus() {
+  const nom = Object.keys(TAILLES).find((k) => TAILLES[k] === memoire && k !== "libre");
+  if (nom) $("memoire").value = nom;
+  $("carte").value = carte;
+}
 
 // ─── L'éditeur ─────────────────────────────────────────────────────────────
 source.value = lire(STORAGE.code, "");
@@ -113,7 +121,7 @@ function reset(nouvelleGraine = true) {
   jeton.hidden = true;
   programme = assembler();
   if (nouvelleGraine) seed = Math.floor(Math.random() * 2 ** 31);   // hors du moteur : le match reste rejouable
-  appliquerMode();
+  appliquerMode(); majMenus();
   spectacle.attacher(fabrique);
   spectacle.el.nA = $("n-a"); spectacle.el.nB = $("n-b");
   $("hud-a").innerHTML = `<span style="color:${COLORS[1]}">${NAMES[1]}</span> <span class="n" id="n-a">0</span>`;

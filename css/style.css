@@ -56,4 +56,4 @@ main { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 2f
 #ecran-texte { flex: 2 1 320px; max-width: 640px; }
 #ecran-tuiles { flex: 1 1 192px; max-width: 384px; }
 .ecran-aide { flex-basis: 100%; font-family: var(--mono); font-size: .72rem; color: var(--muted); }
-body.mode-libre .hud, body.mode-libre .barre label[for="bot"], body.mode-libre #choix-bot { display: none; }
+body.mode-libre .hud, body.mode-libre #choix-bot, body.mode-libre #choix-memoire, body.mode-libre #choix-carte { display: none; }
