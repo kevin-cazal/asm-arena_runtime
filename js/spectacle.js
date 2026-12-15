@@ -216,8 +216,8 @@ export class Spectacle {
         tampon("CLONE REFUSÉ", c.x, c.y, "#9aa5c1"); this.commenter(`${qui} demande un clone de trop : refusé`);
       } else if (e.kind === "syscall") {
         if (s) s.appel();
-        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", lisc: "TOUCHE ?", lisn: "NOMBRE ?", image: "IMAGE" };
-        if (!this.o.libre || e.detail !== "ecrisc" && e.detail !== "ecrisn") tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
+        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", getc: "TOUCHE ?", getn: "NOMBRE ?", vsync: "IMAGE" };
+        if (!this.o.libre || e.detail !== "putc" && e.detail !== "putn") tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
         this.focaliser(cell, e.detail === "memset" ? 1.8 : 2.2, e.detail === "memset" ? 1800 : 1200);
         this.commenter(`${qui} appelle ${e.detail} : bloqué pendant l'appel`);
       } else if (e.kind === "faulty") {

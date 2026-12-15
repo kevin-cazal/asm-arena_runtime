@@ -30,24 +30,24 @@ test("mode libre : le code est posé en PROG, les adresses se comptent depuis 0,
   assert.equal(p.state, "stopped");
 });
 
-test("SYS ecrisc et ecrisn écrivent au curseur ; 10 va à la ligne ; en bas l'écran remonte", () => {
+test("SYS putc et putn écrivent au curseur ; 10 va à la ligne ; en bas l'écran remonte", () => {
   const a = libre();
-  const p = a.poserLibre(assemble(src("SET r1 #message", "boucle:", "LD r0 r1", "CMP r0 #0", "JZ fin", "SYS ecrisc", "INC r1", "JMP boucle",
-                                      "fin:", "SET r0 #10", "SYS ecrisc", "SET r0 #-42", "SYS ecrisn", "STP", "message:", 'TXT "Bonjour"')));
+  const p = a.poserLibre(assemble(src("SET r1 #message", "boucle:", "LD r0 r1", "CMP r0 #0", "JZ fin", "SYS putc", "INC r1", "JMP boucle",
+                                      "fin:", "SET r0 #10", "SYS putc", "SET r0 #-42", "SYS putn", "STP", "message:", 'TXT "Bonjour"')));
   a.run(500);
   assert.equal(p.state, "stopped"); assert.equal(p.crashes, 0);
   assert.equal(ligne(a, 0), "Bonjour"); assert.equal(ligne(a, 1), "-42");
   assert.equal(a.curseur, LIBRE.TEXTE_COLS + 3);
   // 30 lignes : les cinq premières sont parties
   const b = libre();
-  b.poserLibre(assemble(src("SET r2 #30", "l:", "SET r0 r2", "SYS ecrisn", "SET r0 #10", "SYS ecrisc", "DEC r2", "JNZ l", "STP")));
+  b.poserLibre(assemble(src("SET r2 #30", "l:", "SET r0 r2", "SYS putn", "SET r0 #10", "SYS putc", "DEC r2", "JNZ l", "STP")));
   b.run(2000);
   assert.equal(ligne(b, 0), "24"); assert.equal(ligne(b, 23), "1"); assert.equal(ligne(b, 24), "");   // la dernière ligne a défilé
 });
 
-test("SYS lisc attend une touche, SYS lisn un nombre puis Entrée, SYS image la prochaine image", () => {
+test("SYS getc attend une touche, SYS getn un nombre puis Entrée, SYS vsync la prochaine image", () => {
   const a = libre();
-  const p = a.poserLibre(assemble(src("SYS lisc", "SET r1 r3", "SYS lisn", "SET r2 r3", "SYS image", "STP")));
+  const p = a.poserLibre(assemble(src("SYS getc", "SET r1 r3", "SYS getn", "SET r2 r3", "SYS vsync", "STP")));
   a.run(10);
   assert.equal(p.state, "blocked"); assert.equal(p.block.attente, "touche");
   a.touche(65); a.run(10);
@@ -57,7 +57,7 @@ test("SYS lisc attend une touche, SYS lisn un nombre puis Entrée, SYS image la 
   a.touche(8); a.touche(51); a.touche(10);                                // 1, 2, efface, 3, Entrée : 13
   a.run(10);
   assert.equal(p.regs[2], 13); assert.equal(ligne(a, 0), "13");
-  assert.equal(p.block.attente, "image");
+  assert.equal(p.block.attente, "vsync");
   a.run(10); assert.equal(p.state, "blocked");
   a.image(); a.run(10);
   assert.equal(p.state, "stopped");
@@ -70,6 +70,6 @@ test("les touches tenues sont des bits dans TOUCHES ; un appel d'écran dans un 
   a.run(5);
   assert.equal(p.regs[2], 17);
   const m = new Arena({ cycles: 10 });
-  const q = m.spawn(1, assemble("SYS ecrisc\nSTP"), 0);
+  const q = m.spawn(1, assemble("SYS putc\nSTP"), 0);
   m.run(); assert.ok(q.crashes >= 1);
 });

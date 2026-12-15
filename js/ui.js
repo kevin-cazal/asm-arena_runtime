@@ -148,7 +148,7 @@ function pas() {
 }
 function boucle() {
   if (mode === "libre") {
-    // une image de l'écran 30 fois par seconde : SYS image attend la suivante
+    // une image de l'écran 30 fois par seconde : SYS vsync attend la suivante
     const t = performance.now();
     if (t - derniereImage >= 1000 / LIBRE.IMAGES_PAR_SECONDE) { derniereImage = t; spectacle.arena.image(); }
   }

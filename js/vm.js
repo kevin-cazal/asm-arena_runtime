@@ -46,8 +46,8 @@
 //   (1792, la dernière touche tapée, 0 si rien), TOUCHES (1793, les touches tenues : 1 haut,
 //   2 bas, 4 gauche, 8 droite, 16 espace). Le code est posé en PROG (2048) ; les adresses se
 //   comptent depuis 0 (le départ vaut 0), r1 vaut PROG + taille du code. Appels système du mode
-//   libre : lisc (attend une touche, r3), lisn (attend un nombre puis Entrée, r3), ecrisc (écrit
-//   r0 comme caractère au curseur), ecrisn (écrit r0 en décimal), image (attend la prochaine
+//   libre : getc (attend une touche, r3), getn (attend un nombre puis Entrée, r3), putc (écrit
+//   r0 comme caractère au curseur), putn (écrit r0 en décimal), image (attend la prochaine
 //   image de l'écran). Les noms TEXTE, TUILES, CLAVIER, TOUCHES, PROG sont acceptés par
 //   l'assembleur (#TEXTE, @TUILES). Directives : TXT "Bonjour" (les codes puis 0), NUM 3 1 4.
 //
@@ -117,11 +117,11 @@ export const SYSCALLS = {
   fork: { num: 2, label: "clone", cycles: () => 20 },
   memset: { num: 3, label: "remplissage", cycles: (proc, opt) => 1 + Math.ceil(Math.min(Math.max(proc.regs[2], 0), opt.memsetMax) / 2) },
   // le mode libre : lire et écrire sur l'écran, attendre une image (bloqué tant que rien n'arrive)
-  lisc: { num: 4, label: "lecture d'une touche", cycles: () => 1, libre: true },
-  lisn: { num: 5, label: "lecture d'un nombre", cycles: () => 1, libre: true },
-  ecrisc: { num: 6, label: "écriture", cycles: () => 1, libre: true },
-  ecrisn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
-  image: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
+  getc: { num: 4, label: "lecture d'une touche", cycles: () => 1, libre: true },
+  getn: { num: 5, label: "lecture d'un nombre", cycles: () => 1, libre: true },
+  putc: { num: 6, label: "écriture", cycles: () => 1, libre: true },
+  putn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
+  vsync: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
 };
 
 // mulberry32 : un générateur à graine, le même partout. Jamais Math.random dans le moteur.
@@ -516,9 +516,9 @@ export class Arena {
         const call = SYSCALLS[name];
         if (call.libre && !this.opt.libre) { this.crash(proc, `SYS ${name} : pas d'écran dans un match`); return; }
         this.events.push({ cycle: this.cycle, color: proc.color, kind: "syscall", detail: name });
-        if (name === "ecrisc" || name === "ecrisn") {
+        if (name === "putc" || name === "putn") {
           // écrire ne bloque pas : un cycle, comme une instruction
-          if (name === "ecrisc") this.ecrireCar(proc.regs[0], proc.color);
+          if (name === "putc") this.ecrireCar(proc.regs[0], proc.color);
           else for (const ch of String(proc.regs[0])) this.ecrireCar(ch.charCodeAt(0), proc.color);
           return;
         }
@@ -527,9 +527,9 @@ export class Arena {
         if (name === "memset") {
           proc.block.band = { addr: proc.regs[1], n: Math.min(Math.max(proc.regs[2], 0), this.opt.memsetMax), value: proc.regs[0], done: 0 };
         }
-        if (name === "lisc") { proc.block.attente = "touche"; this.cells[LIBRE.CLAVIER] = 0; }
-        if (name === "lisn") { proc.block.attente = "nombre"; this.saisie = { texte: "", valeur: 0, fini: false, couleur: proc.color }; }
-        if (name === "image") { proc.block.attente = "image"; proc.block.image = this.images; }
+        if (name === "getc") { proc.block.attente = "touche"; this.cells[LIBRE.CLAVIER] = 0; }
+        if (name === "getn") { proc.block.attente = "nombre"; this.saisie = { texte: "", valeur: 0, fini: false, couleur: proc.color }; }
+        if (name === "vsync") { proc.block.attente = "vsync"; proc.block.image = this.images; }
       },
       write: (offset, value) => this.write(proc.start + offset, value, proc.color, proc),
       readNumber: (offset) => this.readNumberAt(proc.start + offset),
@@ -552,7 +552,7 @@ export class Arena {
     } else if (b.attente === "nombre") {
       if (this.saisie === null || !this.saisie.fini) return;
       proc.regs[3] = this.saisie.valeur; proc.written.add(3); this.saisie = null;
-    } else if (b.attente === "image") {
+    } else if (b.attente === "vsync") {
       if (this.images <= b.image) return;
     }
     if (b.band) {
