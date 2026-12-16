@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Harnais : la plateforme parle à l'arène</title>
+<style>body{margin:0;font:14px system-ui;background:#111}.barre{padding:8px;display:flex;gap:8px;align-items:center;color:#ddd}iframe{width:100%;height:calc(100vh - 44px);border:0}</style>
+</head>
+<body>
+<!-- Joue le rôle de l'hôte de la plateforme (assets/runtime.js) : injecte l'adaptateur dans la
+     page de l'arène, répond à « ready » par « init », envoie « step » quand on clique une étape.
+     ?adaptateur=<url du fichier asm-arena.js>. Pour les tests, pas pour les élèves. -->
+<div class="barre">
+  <span>Étape :</span>
+  <button data-step="Premier match : le bot 1" data-id="1">Premier match : le bot 1</button>
+  <button data-step="Murs" data-id="2">Murs (partie 2)</button>
+  <button data-step="Bonjour" data-id="3">Bonjour (partie 3)</button>
+  <button data-step="Le curseur" data-id="4">Le curseur (partie 3)</button>
+  <span id="journal"></span>
+</div>
+<iframe id="cadre" src="../index.html"></iframe>
+<script>
+  const PROTOCOL = 1, cadre = document.getElementById("cadre"), journal = document.getElementById("journal");
+  const params = { steps: { "*": { memoire: "grande", cycles: 2000, carte: "plaine", departs: "hasard", bot: 2, mode: "match" },
+                            "Premier match : le bot 1": { memoire: "moyenne", bot: 1, departs: "fixe" }, "Murs": { carte: "couloirs" },
+                            "Bonjour": { mode: "libre" }, "Le curseur": { mode: "libre" } }, exercises: { "1": "1" } };
+  let etape = { name: "Premier match : le bot 1", id: 1 };
+  const post = (m) => { m.wrp = PROTOCOL; cadre.contentWindow.postMessage(m, window.location.origin); };
+  window.messages = [];
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== cadre.contentWindow) return;
+    const m = ev.data; if (!m || m.wrp !== PROTOCOL) return;
+    window.messages.push(m); journal.textContent = "reçu : " + m.type;
+    if (m.type === "ready") post({ type: "init", protocol: PROTOCOL, runtime: "asm-arena", params, step: etape });
+  });
+  cadre.addEventListener("load", () => {
+    const url = new URLSearchParams(location.search).get("adaptateur") || "/plugins/workshop/assets/runtime/adapters/asm-arena.js";
+    const s = cadre.contentDocument.createElement("script"); s.src = url; s.setAttribute("data-wrp-adapter", "asm-arena");
+    cadre.contentDocument.head.appendChild(s);
+  });
+  document.querySelectorAll("button[data-step]").forEach((b) => b.addEventListener("click", () => { etape = { name: b.dataset.step, id: Number(b.dataset.id) }; post({ type: "step", step: etape }); }));
+</script>
+</body>
+</html>
