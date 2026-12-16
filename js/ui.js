@@ -3,6 +3,7 @@
 // spectacle.js, le même que le rejeu du tournoi.
 import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, LIBRE, tailleCode, tailleMax } from "./vm.js";
 import { Ecran } from "./ecran.js";
+import { monterDisposition } from "./disposition.js";
 import { BOTS, bot } from "./bots.js";
 import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
@@ -11,7 +12,8 @@ import { Sons, Musique, muet, boutonMuet, toast, secouer } from "./juice.js";
 import { CARTES, carte as carteDe } from "./cartes.js";
 
 const NAMES = { 1: "toi", 2: "le bot" };
-const STORAGE = { code: "aa.code", bot: "aa.bot" };
+const STORAGE = { code: "aa.code", codeLibre: "aa.code.libre", bot: "aa.bot" };
+const cleCode = () => (mode === "libre" ? STORAGE.codeLibre : STORAGE.code);
 
 const $ = (id) => document.getElementById(id);
 const source = $("source"), lignes = $("lignes"), erreur = $("erreur"), jeton = $("jeton");
@@ -38,8 +40,13 @@ try {
   if (q.get("mode") === "libre") mode = "libre";
 } catch { /* pas d'adresse : les réglages par défaut */ }
 
+// Les éléments de chaque mode : l'arène (parties 1 et 2) et l'écran (partie 3) sont deux panneaux.
+const PANNEAUX = {
+  match: { canvas: $("grille"), zone: $("panneau-arene"), terr: $("terr"), terrA: $("terr-a"), terrB: $("terr-b"), front: $("front"), bandeau: $("bandeau"), etats: $("etats") },
+  libre: { canvas: $("grille-libre"), zone: $("panneau-ecran"), terr: null, terrA: null, terrB: null, front: null, bandeau: $("bandeau-libre"), etats: $("etats-libre") },
+};
 const spectacle = new Spectacle(
-  { canvas: $("grille"), zone: $("zone"), terr: $("terr"), terrA: $("terr-a"), terrB: $("terr-b"), front: $("front"), nA: null, nB: null, bandeau: $("bandeau"), etats: $("etats"), cycle: $("cycle") },
+  { ...PANNEAUX.match, nA: null, nB: null, cycle: $("cycle") },
   { sons, musique, noms: (c) => (c === 1 ? NAMES[1] : bot(botCourant).name),
     // les libellés sous les registres tant que le programme n'y a pas écrit, pc et sr
     regs: (p, arena) => p.regs.map((v, i) => `<span class="reg">r${i}=${v}${!p.written.has(i) && REGISTER_LABELS[i] ? `<small>${REGISTER_LABELS[i]}</small>` : ""}</span>`).join("")
@@ -50,7 +57,8 @@ let derniereImage = 0;
 function appliquerMode() {
   const libre = mode === "libre";
   document.body.classList.toggle("mode-libre", libre);
-  $("ecran").hidden = !libre;
+  Object.assign(spectacle.el, PANNEAUX[mode]);
+  spectacle.installerCamera();
   spectacle.cols = libre ? LIBRE.COLONNES : 16;
   spectacle.o.libre = libre;
   const v = $("vitesse");
@@ -60,6 +68,22 @@ function appliquerMode() {
 // ─── Sauvegarde ────────────────────────────────────────────────────────────
 function lire(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
 function ecrire(k, v) { try { localStorage.setItem(k, v); } catch { /* navigation privée : tant pis */ } }
+
+// ─── Les deux modes, deux onglets ──────────────────────────────────────────
+// Chaque mode garde son programme. Un clic sur l'onglet, l'étape de la plateforme ou ?mode=
+// changent de mode ; le panneau suit.
+let disposition = null, pret = false;
+function changerMode(m, depuisOnglet = false) {
+  if (m === mode && pret) return;
+  if (pret) ecrire(cleCode(), source.value);
+  mode = m;
+  source.value = lire(cleCode(), "");
+  if (disposition && !depuisOnglet) disposition.montrer(mode === "libre" ? "ecran" : "arene");
+  if (pret) reset(true);
+}
+disposition = monterDisposition($("dock"), { surOnglet: (id) => { if (pret) changerMode(id === "ecran" ? "libre" : "match", true); } });
+if (!disposition) document.body.classList.add("sans-dock");
+window.AsmArenaDisposition = disposition;   // pour les tests de la page
 
 // ─── Les bots ──────────────────────────────────────────────────────────────
 for (const b of BOTS) { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; $("bot").appendChild(o); }
@@ -75,7 +99,7 @@ function majMenus() {
 }
 
 // ─── L'éditeur ─────────────────────────────────────────────────────────────
-source.value = lire(STORAGE.code, "");
+source.value = lire(cleCode(), "");
 const eleve = () => (spectacle.arena ? spectacle.arena.procs[0] : null);
 function numeroter() {
   const n = source.value.split("\n").length;
@@ -84,7 +108,7 @@ function numeroter() {
   const pcLine = instr && typeof instr === "object" && instr.line ? instr.line : -1;
   lignes.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i + 1 === pcLine ? "pc" : ""}">${i + 1}</span>`).join("\n");
 }
-source.addEventListener("input", () => { ecrire(STORAGE.code, source.value); numeroter(); });
+source.addEventListener("input", () => { ecrire(cleCode(), source.value); numeroter(); });
 source.addEventListener("scroll", () => { lignes.scrollTop = source.scrollTop; });
 source.addEventListener("keydown", (e) => {
   if (e.key === "Tab") { e.preventDefault(); const s = source.selectionStart; source.setRangeText("  ", s, source.selectionEnd, "end"); }
@@ -200,7 +224,7 @@ function reglerMatch(options) {
   if (TAILLES[o.memoire] && TAILLES[o.memoire] !== memoire) { memoire = TAILLES[o.memoire]; change = true; }
   if (CARTES[o.carte] && o.carte !== carte) { carte = o.carte; change = true; }
   if (["fixe", "hasard"].includes(o.departs) && o.departs !== departs) { departs = o.departs; change = true; }
-  if (["match", "libre"].includes(o.mode) && o.mode !== mode) { mode = o.mode; change = true; }
+  if (["match", "libre"].includes(o.mode) && o.mode !== mode) { changerMode(o.mode); change = false; }
   if (o.bot && bot(o.bot).id !== botCourant) { botCourant = bot(o.bot).id; $("bot").value = botCourant; ecrire(STORAGE.bot, botCourant); change = true; }
   if (change) reset(true);
 }
@@ -215,4 +239,6 @@ installPlatform(reglerMatch, (b, code, err) => {
   if (voileFin && !voileFin.querySelector(".jeton")) voileFin.querySelector(".score-fin").insertAdjacentHTML("afterend", `<div class="jeton">${jeton.innerHTML}</div>`);
 });
 
+pret = true;
+if (disposition) disposition.montrer(mode === "libre" ? "ecran" : "arene");
 reset(true);

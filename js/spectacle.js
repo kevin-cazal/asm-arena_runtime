@@ -24,6 +24,7 @@ export class Spectacle {
     this.cam = { zoom: new Glisse(1, 0.14), cx: new Glisse(8, 0.14), cy: new Glisse(4, 0.14),
                  auto: !!options.cameraAuto, libre: false, jusque: 0, intro: null };
     this.vueCourante = { zoom: 1, cx: 8, cy: 4 };
+    this.cameras = new WeakSet();          // les canvas déjà équipés (l'arène et l'écran en ont chacun un)
     if (el.canvas && el.zone) this.installerCamera();
     this.sons = options.sons || null; this.musique = options.musique || null;
     this.fx = { pops: new Map(), maintenant: 0, trainee: true };
@@ -141,6 +142,8 @@ export class Spectacle {
   // pour tout revoir. En rejeu, un bouton rend la caméra automatique ou libre.
   installerCamera() {
     const g = this.el.canvas, zone = this.el.zone;
+    if (!g || this.cameras.has(g)) return;
+    this.cameras.add(g);
     const barre = document.createElement("div"); barre.className = "cam-boutons";
     barre.innerHTML = `<button type="button" class="cam-moins" title="Dézoomer : les couleurs et les cadres">−</button><button type="button" class="cam-plus" title="Zoomer : les mots et les valeurs">+</button><button type="button" class="cam-tout" title="Toute la mémoire">tout</button>` +
       (this.cam.auto ? `<button type="button" class="cam-auto" title="La caméra suit l'action, ou reste où tu la mets">caméra : auto</button>` : "");

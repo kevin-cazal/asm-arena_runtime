@@ -16,7 +16,17 @@ button, select { background: #2a2f45; color: var(--fg); border: 1px solid var(--
 button:hover { border-color: var(--c1); }
 button:disabled { opacity: .5; cursor: default; }
 .compteur { margin-left: auto; font-family: var(--mono); color: var(--muted); font-size: .9rem; }
-main { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 2fr); grid-template-rows: auto auto; gap: 12px; padding: 12px; }
+body { display: flex; flex-direction: column; height: 100vh; }
+#dock { flex: 1; min-height: 0; }
+/* Sans dockview : les panneaux restent dans main, en grille. */
+#contenus { display: none; }
+body.sans-dock #dock { display: none; }
+body.sans-dock #contenus { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 2fr); grid-template-rows: auto auto; gap: 12px; padding: 12px; overflow: auto; }
+/* Dans un panneau dockview : toute la hauteur, défilement si besoin. */
+.panneau.dock { height: 100%; overflow: auto; border: 0; border-radius: 0; }
+.panneau.dock h2 { margin-top: 8px; }
+.dockview-theme-dark { --dv-group-view-background-color: #1e2130; --dv-tabs-and-actions-container-background-color: #15171f; --dv-activegroup-visiblepanel-tab-background-color: #1e2130; --dv-activegroup-hiddenpanel-tab-background-color: #15171f; --dv-inactivegroup-visiblepanel-tab-background-color: #1e2130; --dv-inactivegroup-hiddenpanel-tab-background-color: #15171f; --dv-tab-divider-color: #333a52; --dv-separator-border: #333a52; --dv-activegroup-visiblepanel-tab-color: #f2f2f2; --dv-activegroup-hiddenpanel-tab-color: #9aa5c1; --dv-inactivegroup-visiblepanel-tab-color: #f2f2f2; --dv-inactivegroup-hiddenpanel-tab-color: #9aa5c1; }
+.onglet { padding: 0 14px; font: 500 .82rem var(--mono); letter-spacing: .04em; white-space: nowrap; display: flex; align-items: center; height: 100%; }
 .panneau { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
 .editeur { grid-row: 1 / 3; display: flex; flex-direction: column; }
 .code { display: grid; grid-template-columns: 3ch 1fr; flex: 1; min-height: 320px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #12141c; }
