@@ -67,3 +67,7 @@ body.sans-dock #contenus { display: grid; grid-template-columns: minmax(280px, 1
 #ecran-tuiles { flex: 1 1 192px; max-width: 384px; }
 .ecran-aide { flex-basis: 100%; font-family: var(--mono); font-size: .72rem; color: var(--muted); }
 body.mode-libre .hud, body.mode-libre #choix-bot, body.mode-libre #choix-memoire, body.mode-libre #choix-carte { display: none; }
+
+/* Les boutons à icône seule (js/icones.js) : le libellé est dans title. */
+button.icone-seule { display: inline-flex; align-items: center; justify-content: center; padding: 6px 9px; }
+.icone { display: block; }

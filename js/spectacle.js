@@ -8,6 +8,7 @@
 import { Suivi } from "./match.js";
 import { dessinerMemoire, statut, centreCase, pointCase, COLORS } from "./dessin.js";
 import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement, JUICE } from "./juice.js";
+import { icone } from "./icones.js";
 
 const echap = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -146,8 +147,8 @@ export class Spectacle {
     this.camAnim = requestAnimationFrame(t);
   }
   majBoutonsCamera() {
-    const b = this.el.zone && this.el.zone.querySelector(".cam-auto");
-    if (b) b.textContent = this.cam.libre ? "caméra : libre" : "caméra : auto";
+    const b = this.el.zone && this.el.zone.querySelector(".cam-auto");    // le bouton du panneau courant
+    if (b) { b.innerHTML = icone(this.cam.libre ? "cameraLibre" : "camera"); b.title = this.cam.libre ? "Caméra libre : elle reste où tu la mets (cliquer pour l'automatique)" : "Caméra automatique : elle suit l'action (cliquer pour la rendre libre)"; b.setAttribute("aria-label", b.title); }
   }
   // Les boutons et la souris : − et + pour zoomer autour du centre, glisser pour déplacer,
   // double clic pour tout revoir. En rejeu, un bouton rend la caméra automatique ou libre.
@@ -156,8 +157,8 @@ export class Spectacle {
     if (!g || this.cameras.has(g)) return;
     this.cameras.add(g);
     const barre = document.createElement("div"); barre.className = "cam-boutons";
-    barre.innerHTML = `<button type="button" class="cam-moins" title="Dézoomer : les couleurs et les cadres">−</button><button type="button" class="cam-plus" title="Zoomer : les mots et les valeurs">+</button><button type="button" class="cam-tout" title="Toute la mémoire">tout</button>` +
-      (this.cam.auto ? `<button type="button" class="cam-auto" title="La caméra suit l'action, ou reste où tu la mets">caméra : auto</button>` : "");
+    barre.innerHTML = `<button type="button" class="cam-moins icone-seule" title="Dézoomer : les couleurs et les cadres" aria-label="Dézoomer">${icone("zoomMoins")}</button><button type="button" class="cam-plus icone-seule" title="Zoomer : les mots et les valeurs" aria-label="Zoomer">${icone("zoomPlus")}</button><button type="button" class="cam-tout icone-seule" title="Toute la mémoire" aria-label="Toute la mémoire">${icone("tout")}</button>` +
+      (this.cam.auto ? `<button type="button" class="cam-auto icone-seule" title="Caméra automatique : elle suit l'action (cliquer pour la rendre libre)" aria-label="Caméra automatique">${icone("camera")}</button>` : "");
     g.insertAdjacentElement("afterend", barre);
     barre.querySelector(".cam-plus").addEventListener("click", () => this.zoomer(1.5));
     barre.querySelector(".cam-moins").addEventListener("click", () => this.zoomer(1 / 1.5));

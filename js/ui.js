@@ -4,6 +4,7 @@
 import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, LIBRE, tailleCode, tailleMax } from "./vm.js";
 import { Ecran } from "./ecran.js";
 import { monterDisposition } from "./disposition.js";
+import { iconifier } from "./icones.js";
 import { BOTS, bot } from "./bots.js";
 import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
@@ -188,10 +189,10 @@ function lancer() {
   if (!programme || spectacle.arena.finished) reset(!programme);
   if (!programme) return;
   if (timer) { arreter(); sons.clic(); return; }
-  $("lancer").textContent = "Pause"; sons.depart(); musique.demarrer();
+  iconifier($("lancer"), "pause", "Pause"); sons.depart(); musique.demarrer();
   timer = requestAnimationFrame(boucle);
 }
-function arreter() { if (timer) cancelAnimationFrame(timer); timer = null; $("lancer").textContent = "Lancer"; musique.arreter(); }
+function arreter() { if (timer) cancelAnimationFrame(timer); timer = null; iconifier($("lancer"), "lancer", "Lancer"); musique.arreter(); }
 
 let voileFin = null;
 function finir() {
@@ -209,8 +210,10 @@ $("assembler").addEventListener("click", () => { reset(true); if (programme) toa
 $("reset").addEventListener("click", () => { reset(true); sons.clic(); });
 $("pas").addEventListener("click", pas);
 $("lancer").addEventListener("click", lancer);
-$("son").addEventListener("click", () => { const coupe = sons.basculer(); $("son").textContent = coupe ? "son : coupé" : "son : actif"; if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
-$("son").textContent = sons.coupe ? "son : coupé" : "son : actif";
+const iconeSon = (coupe) => iconifier($("son"), coupe ? "sonCoupe" : "son", coupe ? "Son coupé : cliquer pour l'activer" : "Son actif : cliquer pour le couper");
+$("son").addEventListener("click", () => { const coupe = sons.basculer(); iconeSon(coupe); if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
+iconeSon(sons.coupe);
+iconifier($("lancer"), "lancer", "Lancer"); iconifier($("pas"), "pas", "Pas à pas"); iconifier($("reset"), "reinitialiser", "Réinitialiser");
 document.addEventListener("keydown", (e) => {
   if (e.target === source || e.target.tagName === "INPUT" || e.target.closest("#ecran")) return;
   if (e.code === "Space") { e.preventDefault(); lancer(); }

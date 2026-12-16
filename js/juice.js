@@ -1,6 +1,8 @@
 // Le « jus » : ce qui fait réagir l'écran à chaque événement. Tween, compteur qui roule,
 // secousse, tampon, toast, confettis, sons de synthèse. Sans dépendance.
 
+import { iconifier } from "./icones.js";
+
 export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
 
@@ -155,7 +157,7 @@ export const muet = {
 export function boutonMuet(barre, sons) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "son"; b.id = "muet";
-  const texte = () => { b.textContent = muet.actif ? "muet : oui" : "muet : non"; };
+  const texte = () => iconifier(b, muet.actif ? "juiceCoupe" : "juice", muet.actif ? "Effets coupés (muet) : cliquer pour les remettre" : "Effets actifs : cliquer pour les couper (muet)");
   b.addEventListener("click", () => { muet.basculer(); texte(); if (sons && muet.actif) sons.coupe = true; });
   texte(); barre.appendChild(b); muet.appliquer();
   return b;

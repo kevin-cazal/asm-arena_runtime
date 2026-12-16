@@ -1,6 +1,7 @@
 // Le rejeu d'un match du tournoi : l'enregistrement (programmes, taille, cycles, graine) donne
 // le même match ; le spectacle est celui de js/spectacle.js, partagé avec l'arène de l'atelier.
 // Mode enchaîné (projecteur) : ?file=id1,id2&retour=1 joue les matchs l'un après l'autre.
+import { iconifier } from "../../js/icones.js";
 import { Arena, assemble } from "../../js/vm.js";
 import { Spectacle } from "../../js/spectacle.js";
 import { COLORS } from "../../js/dessin.js";
@@ -37,12 +38,12 @@ function boucle() {
   if (spectacle.image(vitesse())) { arreter(); terminer(); return; }
   timer = requestAnimationFrame(boucle);
 }
-function arreter() { if (timer) cancelAnimationFrame(timer); timer = null; $("lancer").textContent = "Lancer"; musique.arreter(); }
+function arreter() { if (timer) cancelAnimationFrame(timer); timer = null; iconifier($("lancer"), "lancer", "Lancer"); musique.arreter(); }
 function lancer() {
   sons.reveiller();
   if (spectacle.arena.finished) creer();
   if (timer) { arreter(); sons.clic(); return; }
-  $("lancer").textContent = "Pause"; sons.depart(); musique.demarrer();
+  iconifier($("lancer"), "pause", "Pause"); sons.depart(); musique.demarrer();
   timer = requestAnimationFrame(boucle);
 }
 
@@ -80,8 +81,10 @@ function intro() {
 $("lancer").addEventListener("click", lancer);
 $("pas").addEventListener("click", () => { if (spectacle.pas()) terminer(); });
 $("reset").addEventListener("click", () => { arreter(); creer(); sons.clic(); });
-$("son").addEventListener("click", () => { const coupe = sons.basculer(); $("son").textContent = coupe ? "son : coupé" : "son : actif"; if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
-$("son").textContent = sons.coupe ? "son : coupé" : "son : actif";
+const iconeSon = (coupe) => iconifier($("son"), coupe ? "sonCoupe" : "son", coupe ? "Son coupé : cliquer pour l'activer" : "Son actif : cliquer pour le couper");
+$("son").addEventListener("click", () => { const coupe = sons.basculer(); iconeSon(coupe); if (!coupe) { sons.clic(); if (timer) musique.demarrer(); } else musique.arreter(); });
+iconeSon(sons.coupe);
+iconifier($("lancer"), "lancer", "Lancer"); iconifier($("pas"), "pas", "Pas à pas"); iconifier($("reset"), "depuisLeDebut", "Depuis le début");
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   if (e.code === "Space") { e.preventDefault(); lancer(); }
