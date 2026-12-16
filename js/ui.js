@@ -255,4 +255,4 @@ installPlatform(reglerMatch, (b, code, err) => {
 pret = true;
 if (disposition) disposition.montrer(mode === "libre" ? "ecran" : "arene");
 reset(true);
-try { if (new URLSearchParams(location.search).get("debug") === "1") ouvrirDebug(); } catch { /* rien */ }
+try { if (new URLSearchParams(location.search).get("debug") === "1" || (disposition && disposition.getPanel("debug"))) ouvrirDebug(); } catch { /* rien */ }

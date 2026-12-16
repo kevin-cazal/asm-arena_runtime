@@ -25,7 +25,10 @@ export function monterDisposition(hote, { surOnglet }) {
     defaultTabComponent: "onglet",
     createTabComponent: () => onglet(),
     createComponent: ({ name }) => {
-      const element = document.getElementById("panneau-" + name);
+      // un panneau inconnu (disposition enregistrée par une autre version) reçoit une boîte vide
+      // plutôt que de faire planter la page
+      let element = document.getElementById("panneau-" + name);
+      if (!element) { element = document.createElement("div"); element.id = "panneau-" + name; element.className = "panneau"; }
       element.hidden = false; element.classList.add("dock");
       return { element, init() {} };
     },
@@ -39,12 +42,19 @@ export function monterDisposition(hote, { surOnglet }) {
     ouvrir("trace", { referencePanel: "code", direction: "below" }, { initialHeight: Math.round(hauteur * 0.24) });
     api.getPanel("arene")?.api.setActive();
   }
+  // Les éléments adoptés par un panneau sont retirés de la page quand le panneau disparaît :
+  // avant de vider la disposition, on les remet dans #contenus pour pouvoir les réadopter.
+  const ranger = () => { const c = document.getElementById("contenus"); if (!c) return; for (const el of document.querySelectorAll("[id^='panneau-']")) c.appendChild(el); };
   let restauree = false;
   try {
     const s = JSON.parse(localStorage.getItem(CLE));
-    if (s && s.version === VERSION && s.disposition) { api.fromJSON(s.disposition); restauree = api.panels.length === 4; }
+    if (s && s.version === VERSION && s.disposition) {
+      api.fromJSON(s.disposition);
+      // il faut les quatre panneaux ; un panneau de plus (le debug) est gardé
+      restauree = Object.keys(TITRES).every((id) => api.getPanel(id));
+    }
   } catch { restauree = false; }
-  if (!restauree) { try { api.clear(); } catch { /* rien */ } parDefaut(); }
+  if (!restauree) { ranger(); try { api.clear(); } catch { /* rien */ } parDefaut(); }
   const completer = () => { for (const id of Object.keys(TITRES)) if (!api.getPanel(id)) ouvrir(id, { direction: "right" }); };
   completer();
   api.onDidRemovePanel(() => queueMicrotask(completer));
