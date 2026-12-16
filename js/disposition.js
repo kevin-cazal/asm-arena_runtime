@@ -6,8 +6,8 @@
 // dockview-core est vendu en UMD dans vendor/ (window["dockview-core"]) ; s'il manque, la
 // page garde ses panneaux les uns sous les autres.
 const CLE = "aa.disposition";
-const VERSION = 1;    // à changer quand les panneaux changent : une disposition ancienne est ignorée
-const TITRES = { code: "Ton programme", arene: "L'arène · parties 1 et 2", ecran: "L'écran · partie 3", trace: "Dernières instructions" };
+const VERSION = 2;    // à changer quand les panneaux changent (2 : les titres des onglets) : une disposition ancienne est ignorée
+const TITRES = { code: "Ton programme", arene: "Mode arène", ecran: "Mode libre", trace: "Dernières instructions" };
 
 function onglet() {
   const element = document.createElement("div");
