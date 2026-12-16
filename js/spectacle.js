@@ -149,8 +149,8 @@ export class Spectacle {
     const b = this.el.zone && this.el.zone.querySelector(".cam-auto");
     if (b) b.textContent = this.cam.libre ? "caméra : libre" : "caméra : auto";
   }
-  // Les boutons et la souris : molette pour zoomer, glisser pour déplacer, double clic
-  // pour tout revoir. En rejeu, un bouton rend la caméra automatique ou libre.
+  // Les boutons et la souris : − et + pour zoomer autour du centre, glisser pour déplacer,
+  // double clic pour tout revoir. En rejeu, un bouton rend la caméra automatique ou libre.
   installerCamera() {
     const g = this.el.canvas, zone = this.el.zone;
     if (!g || this.cameras.has(g)) return;
@@ -165,16 +165,8 @@ export class Spectacle {
     const auto = barre.querySelector(".cam-auto");
     if (auto) auto.addEventListener("click", () => { this.cam.libre = !this.cam.libre; if (!this.cam.libre) this.cadrerTout(); this.majBoutonsCamera(); this.animerCamera(); });
     const pixel = (ev) => { const r = g.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * g.width, ((ev.clientY - r.top) / r.height) * g.height]; };
-    // Kevin, 16/12 : un humain ne déplace pas le curseur pendant un zoom (pavé tactile). Donc :
-    // le défilement à deux doigts (molette sans Ctrl) déplace la vue ; le pincement (molette avec
-    // Ctrl) et les boutons zooment autour du centre de la vue, jamais autour du curseur.
-    g.addEventListener("wheel", (ev) => {
-      ev.preventDefault();
-      const r = g.getBoundingClientRect(), echelle = g.width / r.width;
-      if (ev.ctrlKey || ev.metaKey) this.zoomer(Math.pow(1.01, -ev.deltaY));
-      else this.deplacer(-ev.deltaX * echelle, -ev.deltaY * echelle);
-      this.dessiner();
-    }, { passive: false });
+    // Kevin, 16/12 : « simply use a zoom + and zoom − button with pan ». Pas de molette : les
+    // boutons zooment autour du centre de la vue, glisser déplace, double clic revient à tout.
     let glisse = null;
     g.addEventListener("pointerdown", (ev) => { glisse = { x: ev.clientX, y: ev.clientY, bouge: false }; g.setPointerCapture(ev.pointerId); });
     g.addEventListener("pointermove", (ev) => {
