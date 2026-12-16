@@ -25,8 +25,12 @@ export function rouler(el, cible, duree = 500) {
   requestAnimationFrame(tick);
 }
 
+// Le facteur de juice (Kevin, 16/12 : « réduit légèrement ») : secousses, zooms, particules,
+// confettis sont multipliés par lui. 1 = la version du 11/12.
+export const JUICE = 0.7;
+
 export function secouer(el, force = 1) {
-  el.style.setProperty("--force", force);
+  el.style.setProperty("--force", force * JUICE);
   el.classList.remove("secousse"); void el.offsetWidth; el.classList.add("secousse");
 }
 export function flash(el, classe = "flash") {
@@ -71,7 +75,7 @@ export function apres(conteneur, pos) {
 }
 
 // Les confettis : des particules sur un canvas posé par-dessus la page.
-export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"], n = 160, duree = 3200) {
+export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"], n = Math.round(160 * JUICE), duree = 3200) {
   const c = document.createElement("canvas");
   c.className = "confettis"; c.width = innerWidth; c.height = innerHeight;
   document.body.appendChild(c);
@@ -99,7 +103,7 @@ export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"
 export class Particules {
   constructor() { this.liste = []; }
   eclat(x, y, couleur, n = 18, vitesse = 6) {
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < Math.round(n * JUICE); i++) {
       const a = Math.random() * Math.PI * 2, v = vitesse * (0.4 + Math.random());
       this.liste.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 1, couleur, r: 3 + Math.random() * 4 });
     }
@@ -160,6 +164,7 @@ export function boutonMuet(barre, sons) {
 // Le zoom de la caméra sur un point du cadre (en fraction 0..1), puis retour.
 export function zoomSur(el, fx, fy, force = 1.6, entree = 250, tenue = 400, sortie = 300) {
   if (muet.actif) return;
+  force = 1 + (force - 1) * JUICE;
   el.style.transformOrigin = `${(fx * 100).toFixed(1)}% ${(fy * 100).toFixed(1)}%`;
   el.style.transition = `transform ${entree}ms cubic-bezier(.2,.9,.2,1)`;
   el.style.transform = `scale(${force})`;

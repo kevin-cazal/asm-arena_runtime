@@ -7,7 +7,7 @@
 // construit le match (une Arena avec ses deux programmes) ; le spectacle fait le reste.
 import { Suivi } from "./match.js";
 import { dessinerMemoire, statut, centreCase, pointCase, COLORS } from "./dessin.js";
-import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement } from "./juice.js";
+import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement, JUICE } from "./juice.js";
 
 const echap = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -87,6 +87,7 @@ export class Spectacle {
   // automatique revient ensuite à la vue d'ensemble.
   viser(cell, zoom = 2.2, duree = 0, immediat = false) {
     const c = this.cam;
+    zoom = 1 + (zoom - 1) * JUICE;          // le facteur de juice adoucit le zoom
     c.zoom.vers(zoom); c.cx.vers((cell % this.cols) + 0.5); c.cy.vers(Math.floor(cell / this.cols) + 0.5);
     if (immediat) { c.zoom.v = zoom; c.cx.v = c.cx.cible; c.cy.v = c.cy.cible; }
     if (duree) c.jusque = performance.now() + duree;
@@ -98,9 +99,19 @@ export class Spectacle {
     c.jusque = 0;
   }
   // Une action à montrer : la caméra automatique zoome dessus ; sinon le coup de zoom CSS.
+  // Dans les deux cas la machine ralentit le temps de l'effet, pour qu'un humain voie l'action
+  // (Kevin, 16/12) ; pas plus d'un ralenti toutes les 2,5 s, sinon un programme qui plante en
+  // boucle figerait le match.
   focaliser(cell, zoom = 2.2, duree = 1400) {
     if (this.cam.auto && !this.cam.libre) { this.cam.intro = null; this.viser(cell, zoom, duree); }
     else if (!this.cam.auto) this.zoomCase(cell, Math.min(1.6, zoom * 0.7));
+    this.ralentirPour(duree);
+  }
+  ralentirPour(duree, facteur = 0.2) {
+    const t = performance.now();
+    if (muet.actif || t < (this.ralentiEvtJusque || 0) + 2500) return;
+    this.ralenti = { jusque: t + duree, facteur };
+    this.ralentiEvtJusque = t + duree;
   }
   // Le zoom à la main : autour d'un point du canvas (en pixels du canvas), par un facteur.
   zoomer(facteur, px = null, py = null) {
@@ -218,8 +229,9 @@ export class Spectacle {
       } else if (e.kind === "fork-refused") {
         tampon("CLONE REFUSÉ", c.x, c.y, "#9aa5c1"); this.commenter(`${qui} demande un clone de trop : refusé`);
       } else if (e.kind === "syscall") {
+        if (this.o.libre && ["vsync", "putc", "putn"].includes(e.detail)) continue;   // à chaque image : ni tampon ni zoom
         if (s) s.appel();
-        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", getc: "TOUCHE ?", getn: "NOMBRE ?", vsync: "IMAGE" };
+        const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", getc: "TOUCHE ?", getn: "NOMBRE ?", vsync: "IMAGE", sprite: "SPRITE" };
         if (!this.o.libre || e.detail !== "putc" && e.detail !== "putn") tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
         this.focaliser(cell, e.detail === "memset" ? 1.8 : 2.2, e.detail === "memset" ? 1800 : 1200);
         this.commenter(`${qui} appelle ${e.detail} : bloqué pendant l'appel`);
@@ -290,7 +302,7 @@ export class Spectacle {
 
   // Avance le match d'une image à la vitesse donnée ; renvoie vrai quand le match est fini.
   image(vitesse) {
-    if (this.cam.intro === "attente") this.cam.intro = 0;
+    if (this.cam.intro === "attente") { this.cam.intro = 0; this.ralentirPour(2800, 0.3); }   // le lancement, au ralenti
     this.acc += this.cyclesParImage(vitesse);
     while (this.acc >= 1 && !this.arena.finished) { this.arena.step(); this.suivi.cycle(); this.acc -= 1; }
     if (this.musique) this.musique.progres = this.arena.cycle / this.arena.opt.cycles;
