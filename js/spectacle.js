@@ -22,10 +22,11 @@ export class Spectacle {
   constructor(el, options = {}) {
     this.el = el; this.o = options;
     this.cols = options.cols || 16;
-    // La caméra : le zoom (1 = toute la mémoire) et le centre de la vue, en cases ; ils glissent.
-    this.cam = { zoom: new Glisse(1, 0.14), cx: new Glisse(8, 0.14), cy: new Glisse(4, 0.14),
-                 auto: !!options.cameraAuto, libre: false, jusque: 0, intro: null };
-    this.vueCourante = { zoom: 1, cx: 8, cy: 4 };
+    // La caméra (Kevin, 16/12) : `cols` cases par ligne (zoomer = deux fois moins de colonnes,
+    // la grille est refaite avec des cases entières qui se suivent) et `ligne`, la ligne du haut,
+    // qui glisse. Zoom 1 = la grille de repos (this.cols).
+    this.cam = { cols: this.cols, ligne: new Glisse(0, 0.14), auto: !!options.cameraAuto, libre: false, jusque: 0, intro: null };
+    this.vueCourante = { cols: this.cols, ligne: 0 };
     this.cameras = new WeakSet();          // les canvas déjà équipés (l'arène et l'écran en ont chacun un)
     if (el.canvas && el.zone) this.installerCamera();
     this.sons = options.sons || null; this.musique = options.musique || null;
@@ -85,19 +86,31 @@ export class Spectacle {
   pointCanvas(cell) { return pointCase(this.el.canvas, this.arena, cell, this.cols, this.vueCourante); }
 
   // ─── La caméra ───────────────────────────────────────────────────────────
-  // Vise une case : le zoom et le centre glissent vers elle ; `duree` (ms) : la caméra
-  // automatique revient ensuite à la vue d'ensemble.
+  // Le nombre de colonnes pour un facteur de zoom : 1 → la grille de repos, 2 → deux fois moins
+  // de colonnes, 4 → quatre fois moins ; jamais moins que R.camera.colonnesMin.
+  colonnesPour(zoom) {
+    const niveau = Math.max(0, Math.round(Math.log2(Math.max(1, zoom))));
+    return Math.max(R.camera.colonnesMin, this.cols >> niveau);
+  }
+  lignesVisibles() {
+    const g = this.el.canvas, w = g.width / this.cam.cols, hBase = g.height / (this.arena.size / this.cols);
+    return g.height / Math.min(w, hBase);
+  }
+  // Vise une case : la grille passe au zoom voulu et la ligne de la case vient au milieu ;
+  // `duree` (ms) : la caméra automatique revient ensuite à la vue d'ensemble.
   viser(cell, zoom = 2.2, duree = 0, immediat = false) {
     const c = this.cam;
     zoom = 1 + (zoom - 1) * R.juice.facteur;          // le facteur de juice adoucit le zoom
-    c.zoom.vers(zoom); c.cx.vers((cell % this.cols) + 0.5); c.cy.vers(Math.floor(cell / this.cols) + 0.5);
-    if (immediat) { c.zoom.v = zoom; c.cx.v = c.cx.cible; c.cy.v = c.cy.cible; }
+    c.cols = this.colonnesPour(zoom);
+    const ligne = Math.floor(cell / c.cols) - this.lignesVisibles() / 2 + 0.5;
+    c.ligne.vers(Math.max(0, ligne));
+    if (immediat) c.ligne.v = c.ligne.cible;
     if (duree) c.jusque = performance.now() + duree;
   }
   cadrerTout(immediat = false) {
-    const c = this.cam, rows = this.arena ? this.arena.size / this.cols : 8;
-    c.zoom.vers(1); c.cx.vers(this.cols / 2); c.cy.vers(rows / 2);
-    if (immediat) { c.zoom.v = 1; c.cx.v = this.cols / 2; c.cy.v = rows / 2; }
+    const c = this.cam;
+    c.cols = this.cols; c.ligne.vers(0);
+    if (immediat) c.ligne.v = 0;
     c.jusque = 0;
   }
   // Une action à montrer : la caméra automatique zoome dessus ; sinon le coup de zoom CSS.
@@ -116,24 +129,21 @@ export class Spectacle {
     this.ralenti = { jusque: t + duree, facteur };
     this.ralentiEvtJusque = t + duree;
   }
-  // Le zoom à la main : autour du centre de la vue (ou d'un point du canvas, en pixels), par un facteur.
-  zoomer(facteur, px = null, py = null) {
-    const c = this.cam, g = this.el.canvas, rows = this.arena.size / this.cols;
-    const z0 = c.zoom.cible, z1 = Math.max(R.camera.zoomMin, Math.min(R.camera.zoomMax, z0 * facteur));
-    if (px !== null) {
-      // la case sous le pointeur reste sous le pointeur
-      const w0 = (g.width / this.cols) * z0, w1 = (g.width / this.cols) * z1;
-      const cellX = c.cx.cible + (px - g.width / 2) / w0, cellY = c.cy.cible + (py - g.height / 2) / (w0 * (g.height / rows) / (g.width / this.cols));
-      c.cx.vers(cellX - (px - g.width / 2) / w1); c.cy.vers(cellY - (py - g.height / 2) / (w1 * (g.height / rows) / (g.width / this.cols)));
-    }
-    c.zoom.vers(z1);
+  // Les boutons − et + : deux fois moins (ou plus) de colonnes ; la ligne du haut garde la
+  // même première case à l'écran.
+  zoomer(facteur) {
+    const c = this.cam, premiere = Math.floor(c.ligne.cible) * c.cols;
+    const cols = facteur > 1 ? Math.max(R.camera.colonnesMin, c.cols >> 1) : Math.min(this.cols, c.cols << 1);
+    if (cols === c.cols) return;
+    c.cols = cols;
+    c.ligne.vers(Math.floor(premiere / cols)); c.ligne.v = c.ligne.cible;
     this.manuel();
   }
   deplacer(dxPx, dyPx) {
-    const c = this.cam, g = this.el.canvas, rows = this.arena.size / this.cols;
-    const w = (g.width / this.cols) * c.zoom.cible, h = (g.height / rows) * c.zoom.cible;
-    c.cx.vers(c.cx.cible - dxPx / w); c.cy.vers(c.cy.cible - dyPx / h);
-    c.cx.v = c.cx.cible; c.cy.v = c.cy.cible;
+    const c = this.cam, g = this.el.canvas;
+    const h = Math.min(g.width / c.cols, g.height / (this.arena.size / this.cols));
+    c.ligne.vers(c.ligne.cible - dyPx / h);
+    c.ligne.v = c.ligne.cible;
     this.manuel();
   }
   manuel() {
@@ -162,12 +172,11 @@ export class Spectacle {
     barre.innerHTML = `<button type="button" class="cam-moins icone-seule" title="Dézoomer : les couleurs et les cadres" aria-label="Dézoomer">${icone("zoomMoins")}</button><button type="button" class="cam-plus icone-seule" title="Zoomer : les mots et les valeurs" aria-label="Zoomer">${icone("zoomPlus")}</button><button type="button" class="cam-tout icone-seule" title="Toute la mémoire" aria-label="Toute la mémoire">${icone("tout")}</button>` +
       (this.cam.auto ? `<button type="button" class="cam-auto icone-seule" title="Caméra automatique : elle suit l'action (cliquer pour la rendre libre)" aria-label="Caméra automatique">${icone("camera")}</button>` : "");
     g.insertAdjacentElement("afterend", barre);
-    barre.querySelector(".cam-plus").addEventListener("click", () => this.zoomer(R.camera.pasBouton));
-    barre.querySelector(".cam-moins").addEventListener("click", () => this.zoomer(1 / R.camera.pasBouton));
+    barre.querySelector(".cam-plus").addEventListener("click", () => this.zoomer(2));
+    barre.querySelector(".cam-moins").addEventListener("click", () => this.zoomer(0.5));
     barre.querySelector(".cam-tout").addEventListener("click", () => { this.cadrerTout(); this.manuel(); });
     const auto = barre.querySelector(".cam-auto");
     if (auto) auto.addEventListener("click", () => { this.cam.libre = !this.cam.libre; if (!this.cam.libre) this.cadrerTout(); this.majBoutonsCamera(); this.animerCamera(); });
-    const pixel = (ev) => { const r = g.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * g.width, ((ev.clientY - r.top) / r.height) * g.height]; };
     // Kevin, 16/12 : « simply use a zoom + and zoom − button with pan ». Pas de molette : les
     // boutons zooment autour du centre de la vue, glisser déplace, double clic revient à tout.
     let glisse = null;
@@ -198,9 +207,9 @@ export class Spectacle {
       } else if (c.jusque && t > c.jusque) this.cadrerTout();
     }
     // la vue d'ensemble de la caméra automatique : les couleurs et les cadres, sans les mots
-    const ensemble = c.auto && !c.libre && c.zoom.cible === 1;
-    c.zoom.vitesse = c.cx.vitesse = c.cy.vitesse = R.camera.glisse;
-    this.vueCourante = { zoom: c.zoom.lire(), cx: c.cx.lire(), cy: c.cy.lire(), detail: ensemble ? false : undefined };
+    const ensemble = c.auto && !c.libre && c.cols === this.cols;
+    c.ligne.vitesse = R.camera.glisse;
+    this.vueCourante = { cols: c.cols, ligne: c.ligne.lire(), detail: ensemble ? false : undefined };
     return this.vueCourante;
   }
 

@@ -8,25 +8,29 @@ export const GRID_BG = "#0f1117";   // le fond entre les cases : plus sombre qu'
 // La vue : `zoom` (1 = toute la mémoire dans le canvas), `cx`, `cy` (le centre de la vue,
 // en cases). La géométrie qui en découle : la taille d'une case et le décalage du dessin.
 export const DETAIL_MIN = 34;    // en dessous de cette taille de case (px du canvas), ni mots ni numéros
-export function geometrie(canvas, size, cols = 16, vue = null) {
-  const rows = size / cols;
-  const z = vue ? vue.zoom : 1;
-  const w = (canvas.width / cols) * z, h = (canvas.height / rows) * z;
-  let ox = canvas.width / 2 - (vue ? vue.cx : cols / 2) * w, oy = canvas.height / 2 - (vue ? vue.cy : rows / 2) * h;
-  // la grille ne quitte pas le canvas : bornée quand elle dépasse, centrée quand elle est plus petite
-  ox = cols * w >= canvas.width ? Math.min(0, Math.max(canvas.width - cols * w, ox)) : (canvas.width - cols * w) / 2;
-  oy = rows * h >= canvas.height ? Math.min(0, Math.max(canvas.height - rows * h, oy)) : (canvas.height - rows * h) / 2;
-  return { w, h, ox, oy, cols, rows, detail: vue && vue.detail === false ? false : Math.min(w, h) >= R.camera.detailMin };
+// La vue (Kevin, 16/12 : « le zoom réarrange la grille pour montrer des cases entières et qui se
+// suivent ») : `cols` cases par ligne (zoomer = moins de colonnes, des cases plus grandes, toujours
+// entières et sur toute la largeur) et `ligne`, la ligne du haut (le déplacement est vertical).
+// `colsBase` est la grille de repos (16 dans l'arène, 128 en mode libre).
+export function geometrie(canvas, size, colsBase = 16, vue = null) {
+  const cols = vue && vue.cols ? vue.cols : colsBase;
+  const rows = Math.ceil(size / cols);
+  const w = canvas.width / cols, h = Math.min(w, canvas.height / (size / colsBase));   // la grille de repos garde ses proportions
+  const visibles = canvas.height / h;
+  let ligne = vue ? vue.ligne || 0 : 0;
+  ligne = Math.max(0, Math.min(Math.max(0, rows - visibles), ligne));
+  const ox = 0, oy = -ligne * h + (rows * h < canvas.height ? (canvas.height - rows * h) / 2 : 0);
+  return { w, h, ox, oy, cols, rows, ligne, visibles, detail: vue && vue.detail === false ? false : Math.min(w, h) >= R.camera.detailMin };
 }
 
 // `fx` (facultatif, le rejeu) : { pops: Map(case -> instant de l'écriture, ms), maintenant }.
 // Une case écrite « saute » pendant 260 ms ; un programme bloqué porte un anneau qui se vide.
 // `vue` (facultatif) : le zoom et le centre ; dézoomé, seules les couleurs, les départs et
 // les cadres des programmes sont dessinés.
-export function dessinerMemoire(canvas, arena, cols = 16, fx = null, vue = null) {
+export function dessinerMemoire(canvas, arena, colsBase = 16, fx = null, vue = null) {
   const ctx = canvas.getContext("2d");
-  const geo = geometrie(canvas, arena.size, cols, vue);
-  const { w, h, ox, oy, detail } = geo;
+  const geo = geometrie(canvas, arena.size, colsBase, vue);
+  const { w, h, ox, oy, detail, cols } = geo;
   const rows = geo.rows;
   ctx.fillStyle = GRID_BG;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -122,8 +126,8 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null, vue = null)
 }
 
 // Le centre d'une case en pixels du canvas, selon la vue.
-export function pointCase(canvas, arena, i, cols = 16, vue = null) {
-  const { w, h, ox, oy } = geometrie(canvas, arena.size, cols, vue);
+export function pointCase(canvas, arena, i, colsBase = 16, vue = null) {
+  const { w, h, ox, oy, cols } = geometrie(canvas, arena.size, colsBase, vue);
   return [ox + ((i % cols) + 0.5) * w, oy + (Math.floor(i / cols) + 0.5) * h];
 }
 // Le centre d'une case sur la page, pour y poser un tampon.

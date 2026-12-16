@@ -40,9 +40,12 @@ programme qui écrit −7 puis un décalage dans deux cases y pose un `JMP`, qui
 d'opérande (`r1`, `pc`, `random`) se lit −100 : ni une couleur ni un opcode. Le bot 3 cherche
 une case qui ne vaut pas 0 pour trouver l'adversaire.
 
-La caméra (`Spectacle`, les deux pages) : les boutons − et + zooment autour du centre de la vue,
-glisser déplace, double clic ou « tout » revient à la mémoire entière. Pas de molette (Kevin,
-16/12 : un zoom autour du curseur est inutilisable au pavé tactile). Dézoomée
+La caméra (`Spectacle`, les deux pages) : + refait la grille avec deux fois moins de colonnes
+(des cases plus grandes, entières, qui se suivent, sur toute la largeur), − deux fois plus,
+glisser fait défiler les lignes, double clic ou « tout » revient à la grille de repos (16 colonnes
+dans l'arène, 128 en mode libre). Pas de molette, pas de zoom autour du curseur (Kevin, 16/12).
+La caméra automatique du rejeu fait pareil : une action, c'est deux fois moins de colonnes et la
+ligne de la case au milieu. Dézoomée
 (case plus petite que 34 px du canvas), la grille ne montre que les couleurs, les départs et les
 cadres des programmes ; zoomée, les mots et les valeurs. Elle permet des mémoires plus grandes.
 
