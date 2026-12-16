@@ -113,7 +113,7 @@ export class Spectacle {
     this.ralenti = { jusque: t + duree, facteur };
     this.ralentiEvtJusque = t + duree;
   }
-  // Le zoom à la main : autour d'un point du canvas (en pixels du canvas), par un facteur.
+  // Le zoom à la main : autour du centre de la vue (ou d'un point du canvas, en pixels), par un facteur.
   zoomer(facteur, px = null, py = null) {
     const c = this.cam, g = this.el.canvas, rows = this.arena.size / this.cols;
     const z0 = c.zoom.cible, z1 = Math.max(0.4, Math.min(4, z0 * facteur));
@@ -165,7 +165,16 @@ export class Spectacle {
     const auto = barre.querySelector(".cam-auto");
     if (auto) auto.addEventListener("click", () => { this.cam.libre = !this.cam.libre; if (!this.cam.libre) this.cadrerTout(); this.majBoutonsCamera(); this.animerCamera(); });
     const pixel = (ev) => { const r = g.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * g.width, ((ev.clientY - r.top) / r.height) * g.height]; };
-    g.addEventListener("wheel", (ev) => { ev.preventDefault(); const [px, py] = pixel(ev); this.zoomer(Math.pow(1.15, -ev.deltaY / 100), px, py); if (!this.arena.finished || true) this.dessiner(); }, { passive: false });
+    // Kevin, 16/12 : un humain ne déplace pas le curseur pendant un zoom (pavé tactile). Donc :
+    // le défilement à deux doigts (molette sans Ctrl) déplace la vue ; le pincement (molette avec
+    // Ctrl) et les boutons zooment autour du centre de la vue, jamais autour du curseur.
+    g.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const r = g.getBoundingClientRect(), echelle = g.width / r.width;
+      if (ev.ctrlKey || ev.metaKey) this.zoomer(Math.pow(1.01, -ev.deltaY));
+      else this.deplacer(-ev.deltaX * echelle, -ev.deltaY * echelle);
+      this.dessiner();
+    }, { passive: false });
     let glisse = null;
     g.addEventListener("pointerdown", (ev) => { glisse = { x: ev.clientX, y: ev.clientY, bouge: false }; g.setPointerCapture(ev.pointerId); });
     g.addEventListener("pointermove", (ev) => {
