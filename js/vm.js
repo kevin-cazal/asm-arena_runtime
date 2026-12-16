@@ -59,6 +59,8 @@
 //
 // Pas de dépendance : ce fichier tourne dans le navigateur et dans node --test.
 
+import { R } from "./reglages.js";
+
 export const TAILLES = { petite: 64, moyenne: 128, grande: 256, libre: 8192 };
 
 // Le plan de la mémoire du mode libre.
@@ -91,7 +93,7 @@ export const DEFAULTS = {
 
 // La taille maximale d'un programme : un quart de la mémoire.
 export function tailleMax(size) {
-  return Math.floor(size / 4);
+  return Math.floor(size / R.moteur.diviseurTaille);
 }
 
 // Les deux positions de départ. "fixe" : 0 et le milieu. "hasard" : deux cases tirées avec
@@ -100,7 +102,7 @@ export function tailleMax(size) {
 // ne convient après 200 tirages, les départs fixes.
 export function departs(size, mode = "fixe", rand = null, { murs = [], zone = null } = {}) {
   if (mode !== "hasard" || !rand) return [0, size / 2];
-  const quart = Math.floor(size / 4), bloc = tailleMax(size);
+  const quart = Math.floor(size / R.moteur.quartDistance), bloc = tailleMax(size);
   const interdit = new Set(murs.map((m) => ((m % size) + size) % size));
   if (zone) for (let i = zone.debut; i <= zone.fin; i++) interdit.add(((i % size) + size) % size);
   const libre = (a) => { for (let i = 0; i < bloc; i++) if (interdit.has((a + i) % size)) return false; return true; };
@@ -119,16 +121,16 @@ export const OP_DE_CODE = {};
 // (rempli juste après INSTRUCTIONS)
 
 export const SYSCALLS = {
-  random: { num: 1, label: "aléatoire", cycles: () => 4 },
-  fork: { num: 2, label: "clone", cycles: () => 20 },
-  memset: { num: 3, label: "remplissage", cycles: (proc, opt) => 1 + Math.ceil(Math.min(Math.max(proc.regs[2], 0), opt.memsetMax) / 2) },
+  random: { num: 1, label: "aléatoire", cycles: () => R.moteur.randomCycles },
+  fork: { num: 2, label: "clone", cycles: () => R.moteur.forkCycles },
+  memset: { num: 3, label: "remplissage", cycles: (proc, opt) => 1 + Math.ceil(Math.min(Math.max(proc.regs[2], 0), opt.memsetMax) / R.moteur.memsetParCycle) },
   // le mode libre : lire et écrire sur l'écran, attendre une image (bloqué tant que rien n'arrive)
   getc: { num: 4, label: "lecture d'une touche", cycles: () => 1, libre: true },
   getn: { num: 5, label: "lecture d'un nombre", cycles: () => 1, libre: true },
   putc: { num: 6, label: "écriture", cycles: () => 1, libre: true },
   putn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
   vsync: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
-  sprite: { num: 9, label: "sprite", cycles: (proc) => 1 + Math.min(Math.max(proc.regs[2], 0), 24), libre: true },
+  sprite: { num: 9, label: "sprite", cycles: (proc) => 1 + Math.min(Math.max(proc.regs[2], 0), R.moteur.spriteMaxLignes), libre: true },
 };
 
 // mulberry32 : un générateur à graine, le même partout. Jamais Math.random dans le moteur.
@@ -318,7 +320,7 @@ export function format(instr) {
 
 export class Arena {
   constructor(options = {}) {
-    this.opt = { ...DEFAULTS, ...options };
+    this.opt = { ...DEFAULTS, respawnDelay: R.moteur.respawnDelay, maxProcs: R.moteur.maxProcs, memsetMax: R.moteur.memsetMax, ...options };
     this.size = this.opt.memorySize;
     this.cells = new Array(this.size).fill(0);
     this.owner = new Uint8Array(this.size);
@@ -568,7 +570,7 @@ export class Arena {
       if (this.images <= b.image) return;
     }
     if (b.band) {
-      for (let k = 0; k < 2 && b.band.done < b.band.n; k++, b.band.done++) {
+      for (let k = 0; k < R.moteur.memsetParCycle && b.band.done < b.band.n; k++, b.band.done++) {
         this.write(proc.start + b.band.addr + b.band.done, b.band.value, proc.color, proc);
         if (proc.state !== "blocked") return;   // un mur a fait planter le programme
       }
@@ -602,7 +604,7 @@ export class Arena {
   // SYS sprite : les lignes du sprite (r1), r2 lignes, à la case r3 (une tuile), couleur r0.
   // Un bit à 1 peint la tuile ; au bord de l'écran, le reste de la ligne est coupé.
   dessinerSprite(proc) {
-    const L = LIBRE, lignes = Math.min(Math.max(proc.regs[2], 0), 24);
+    const L = LIBRE, lignes = Math.min(Math.max(proc.regs[2], 0), R.moteur.spriteMaxLignes);
     const coin = this.wrap(proc.regs[3]) - L.TUILES;
     if (coin < 0 || coin >= L.TUILES_COLS * L.TUILES_LIGNES) return;
     const x0 = coin % L.TUILES_COLS, y0 = Math.floor(coin / L.TUILES_COLS);

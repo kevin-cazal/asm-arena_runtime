@@ -7,8 +7,9 @@
 // construit le match (une Arena avec ses deux programmes) ; le spectacle fait le reste.
 import { Suivi } from "./match.js";
 import { dessinerMemoire, statut, centreCase, pointCase, COLORS } from "./dessin.js";
-import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement, JUICE } from "./juice.js";
+import { Glisse, secouer, flash, tampon, confettis, Particules, muet, zoomSur, sparkline, battement } from "./juice.js";
 import { icone } from "./icones.js";
+import { R } from "./reglages.js";
 
 const echap = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -70,12 +71,12 @@ export class Spectacle {
     this.lignes.push({ cycle: this.arena.cycle, texte });
     const b = this.el.bandeau; if (!b) return;
     b.insertAdjacentHTML("beforeend", `<div class="ligne"><span class="c">cycle ${this.arena.cycle}</span>${echap(texte)}</div>`);
-    while (b.children.length > 3) b.firstElementChild.remove();
+    while (b.children.length > R.juice.bandeauLignes) b.firstElementChild.remove();
   }
   banniere(texte, classe = "") {
     if (muet.actif && classe !== "fin") return;
     const el = document.createElement("div"); el.className = "banniere " + classe; el.textContent = texte;
-    document.body.appendChild(el); setTimeout(() => el.remove(), 2100);
+    document.body.appendChild(el); setTimeout(() => el.remove(), R.juice.banniereDuree);
   }
   zoomCase(cell, force = 1.6) {
     const rows = this.arena.size / this.cols;
@@ -88,7 +89,7 @@ export class Spectacle {
   // automatique revient ensuite à la vue d'ensemble.
   viser(cell, zoom = 2.2, duree = 0, immediat = false) {
     const c = this.cam;
-    zoom = 1 + (zoom - 1) * JUICE;          // le facteur de juice adoucit le zoom
+    zoom = 1 + (zoom - 1) * R.juice.facteur;          // le facteur de juice adoucit le zoom
     c.zoom.vers(zoom); c.cx.vers((cell % this.cols) + 0.5); c.cy.vers(Math.floor(cell / this.cols) + 0.5);
     if (immediat) { c.zoom.v = zoom; c.cx.v = c.cx.cible; c.cy.v = c.cy.cible; }
     if (duree) c.jusque = performance.now() + duree;
@@ -108,16 +109,17 @@ export class Spectacle {
     else if (!this.cam.auto) this.zoomCase(cell, Math.min(1.6, zoom * 0.7));
     this.ralentirPour(duree);
   }
-  ralentirPour(duree, facteur = 0.2) {
+  ralentirPour(duree, facteur = null) {
+    facteur = facteur ?? R.ralenti.facteurEffet;
     const t = performance.now();
-    if (muet.actif || t < (this.ralentiEvtJusque || 0) + 2500) return;
+    if (muet.actif || t < (this.ralentiEvtJusque || 0) + R.ralenti.intervalle) return;
     this.ralenti = { jusque: t + duree, facteur };
     this.ralentiEvtJusque = t + duree;
   }
   // Le zoom à la main : autour du centre de la vue (ou d'un point du canvas, en pixels), par un facteur.
   zoomer(facteur, px = null, py = null) {
     const c = this.cam, g = this.el.canvas, rows = this.arena.size / this.cols;
-    const z0 = c.zoom.cible, z1 = Math.max(0.4, Math.min(4, z0 * facteur));
+    const z0 = c.zoom.cible, z1 = Math.max(R.camera.zoomMin, Math.min(R.camera.zoomMax, z0 * facteur));
     if (px !== null) {
       // la case sous le pointeur reste sous le pointeur
       const w0 = (g.width / this.cols) * z0, w1 = (g.width / this.cols) * z1;
@@ -160,8 +162,8 @@ export class Spectacle {
     barre.innerHTML = `<button type="button" class="cam-moins icone-seule" title="Dézoomer : les couleurs et les cadres" aria-label="Dézoomer">${icone("zoomMoins")}</button><button type="button" class="cam-plus icone-seule" title="Zoomer : les mots et les valeurs" aria-label="Zoomer">${icone("zoomPlus")}</button><button type="button" class="cam-tout icone-seule" title="Toute la mémoire" aria-label="Toute la mémoire">${icone("tout")}</button>` +
       (this.cam.auto ? `<button type="button" class="cam-auto icone-seule" title="Caméra automatique : elle suit l'action (cliquer pour la rendre libre)" aria-label="Caméra automatique">${icone("camera")}</button>` : "");
     g.insertAdjacentElement("afterend", barre);
-    barre.querySelector(".cam-plus").addEventListener("click", () => this.zoomer(1.5));
-    barre.querySelector(".cam-moins").addEventListener("click", () => this.zoomer(1 / 1.5));
+    barre.querySelector(".cam-plus").addEventListener("click", () => this.zoomer(R.camera.pasBouton));
+    barre.querySelector(".cam-moins").addEventListener("click", () => this.zoomer(1 / R.camera.pasBouton));
     barre.querySelector(".cam-tout").addEventListener("click", () => { this.cadrerTout(); this.manuel(); });
     const auto = barre.querySelector(".cam-auto");
     if (auto) auto.addEventListener("click", () => { this.cam.libre = !this.cam.libre; if (!this.cam.libre) this.cadrerTout(); this.majBoutonsCamera(); this.animerCamera(); });
@@ -190,13 +192,14 @@ export class Spectacle {
         // le lancement : le départ de chacun, puis toute la mémoire
         if (c.intro === 0) c.intro = t;
         const age = t - c.intro, s = this.arena.starts || [0, this.arena.size / 2];
-        if (age < 1400) this.viser(s[0], 2.4);
-        else if (age < 2800) this.viser(s[1], 2.4);
+        if (age < R.camera.introEtape) this.viser(s[0], R.camera.zoomIntro);
+        else if (age < 2 * R.camera.introEtape) this.viser(s[1], R.camera.zoomIntro);
         else { this.cadrerTout(); c.intro = null; }
       } else if (c.jusque && t > c.jusque) this.cadrerTout();
     }
     // la vue d'ensemble de la caméra automatique : les couleurs et les cadres, sans les mots
     const ensemble = c.auto && !c.libre && c.zoom.cible === 1;
+    c.zoom.vitesse = c.cx.vitesse = c.cy.vitesse = R.camera.glisse;
     this.vueCourante = { zoom: c.zoom.lire(), cx: c.cx.lire(), cy: c.cy.lire(), detail: ensemble ? false : undefined };
     return this.vueCourante;
   }
@@ -216,7 +219,7 @@ export class Spectacle {
       if (e.kind === "crash") {
         if (!muet.actif) { secouer(zone, 1.4); flash(zone, "flash"); }
         if (s) s.plantage(); if (this.musique && this.suivi.tete === e.color) this.musique.taire(1000);
-        tampon("PLANTÉ", c.x, c.y, "#e14b4b"); this.focaliser(cell, 2.4, 1600);
+        tampon("PLANTÉ", c.x, c.y, "#e14b4b"); this.focaliser(cell, R.camera.zoomPlantage, R.camera.dureePlantage);
         this.particules.eclat(...this.pointCanvas(cell), couleur, 26, 7);
         this.commenter(`${qui} plante : ${e.detail}`);
       } else if (e.kind === "respawn") {
@@ -226,7 +229,7 @@ export class Spectacle {
         const clone = a.team(e.color).at(-1), cc = clone ? clone.pc : cell;
         const p = centreCase(g, a, cc, this.cols, this.vueCourante);
         tampon("CLONE", p.x, p.y, couleur); if (s) s.clone(); if (!muet.actif) secouer(zone, 0.5);
-        this.focaliser(cc, 2.2, 1400); this.particules.eclat(...this.pointCanvas(cc), couleur, 30, 8);
+        this.focaliser(cc, R.camera.zoomClone, R.camera.dureeClone); this.particules.eclat(...this.pointCanvas(cc), couleur, 30, 8);
         this.commenter(`${qui} a un clone : les deux exécutent le même code`);
       } else if (e.kind === "fork-refused") {
         tampon("CLONE REFUSÉ", c.x, c.y, "#9aa5c1"); this.commenter(`${qui} demande un clone de trop : refusé`);
@@ -235,7 +238,7 @@ export class Spectacle {
         if (s) s.appel();
         const mots = { random: "ALÉATOIRE", fork: "CLONE…", memset: "REMPLISSAGE", getc: "TOUCHE ?", getn: "NOMBRE ?", vsync: "IMAGE", sprite: "SPRITE" };
         if (!this.o.libre || e.detail !== "putc" && e.detail !== "putn") tampon(mots[e.detail] || e.detail.toUpperCase(), c.x, c.y - 10, "#ffcd75");
-        this.focaliser(cell, e.detail === "memset" ? 1.8 : 2.2, e.detail === "memset" ? 1800 : 1200);
+        this.focaliser(cell, e.detail === "memset" ? R.camera.zoomMemset : R.camera.zoomSyscall, e.detail === "memset" ? R.camera.dureeMemset : R.camera.dureeSyscall);
         this.commenter(`${qui} appelle ${e.detail} : bloqué pendant l'appel`);
       } else if (e.kind === "faulty") {
         this.commenter(`${qui} n'a jamais atteint STP : fautif, ses cases ne comptent pas`);
@@ -248,7 +251,7 @@ export class Spectacle {
       if (a.cycle > 1) {
         this.banniere("PRISE DE TÊTE"); if (s) s.clone();
         const meneur = a.procs.find((p) => p.color === this.suivi.tete && p.state !== "dead");
-        if (meneur && this.cam.auto) this.focaliser(meneur.pc, 2.0, 1600);
+        if (meneur && this.cam.auto) this.focaliser(meneur.pc, R.camera.zoomTete, R.camera.dureeTete);
       }
     }
     for (const c of [1, 2]) {
@@ -289,12 +292,12 @@ export class Spectacle {
     if (!muet.actif) {
       if (this.ralenti && performance.now() < this.ralenti.jusque) facteur = this.ralenti.facteur;
       else if (this.ralenti) this.ralenti = null;
-      if (!this.ralenti && this.decisif > 100 && a.cycle >= this.decisif - 25 && a.cycle < this.decisif + 5 && !this.ralentiDecisifFait) {
-        this.ralentiDecisifFait = true; this.ralenti = { jusque: performance.now() + 2000, facteur: 0.2 };
+      if (!this.ralenti && this.decisif > R.ralenti.decisifSeuil && a.cycle >= this.decisif - R.ralenti.decisifAvant && a.cycle < this.decisif + 5 && !this.ralentiDecisifFait) {
+        this.ralentiDecisifFait = true; this.ralenti = { jusque: performance.now() + R.ralenti.decisifDuree, facteur: R.ralenti.decisifFacteur };
         this.banniere("MOMENT DÉCISIF"); this.commenter("moment décisif : le dernier changement de tête du match");
       }
-      if (reste <= 60) {
-        facteur = Math.min(facteur, 0.3); this.ralenti = this.ralenti || { jusque: performance.now() + 9000, facteur: 0.3 };
+      if (reste <= R.ralenti.finCycles) {
+        facteur = Math.min(facteur, R.ralenti.finFacteur); this.ralenti = this.ralenti || { jusque: performance.now() + 9000, facteur: R.ralenti.finFacteur };
         const periode = 200 + reste * 12;
         if (performance.now() - this.battementT > periode) { this.battementT = performance.now(); battement(this.sons, 1 + (60 - reste) / 60); }
       }
@@ -304,7 +307,7 @@ export class Spectacle {
 
   // Avance le match d'une image à la vitesse donnée ; renvoie vrai quand le match est fini.
   image(vitesse) {
-    if (this.cam.intro === "attente") { this.cam.intro = 0; this.ralentirPour(2800, 0.3); }   // le lancement, au ralenti
+    if (this.cam.intro === "attente") { this.cam.intro = 0; this.ralentirPour(R.ralenti.dureeIntro, R.ralenti.facteurIntro); }   // le lancement, au ralenti
     this.acc += this.cyclesParImage(vitesse);
     while (this.acc >= 1 && !this.arena.finished) { this.arena.step(); this.suivi.cycle(); this.acc -= 1; }
     if (this.musique) this.musique.progres = this.arena.cycle / this.arena.opt.cycles;
@@ -348,7 +351,7 @@ export class Spectacle {
       `<div class="stats">` +
         `<div class="stat"><b>plantages</b><span><span style="color:${COLORS[1]}">${crash(1)}</span> · <span style="color:${COLORS[2]}">${crash(2)}</span></span></div>` +
         `<div class="stat"><b>appels système</b><span><span style="color:${COLORS[1]}">${sys(1)}</span> · <span style="color:${COLORS[2]}">${sys(2)}</span></span></div>` +
-        `<div class="stat"><b>moment décisif</b><span>${this.decisif > 100 ? `cycle ${this.decisif}` : "aucun changement de tête après le départ"}</span></div>` +
+        `<div class="stat"><b>moment décisif</b><span>${this.decisif > R.ralenti.decisifSeuil ? `cycle ${this.decisif}` : "aucun changement de tête après le départ"}</span></div>` +
         `<div class="stat"><b>changements de tête</b><span>${this.suivi.bascules.length}</span></div>` +
         `<div class="courbe"><b style="font:500 .74rem var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em">cases au fil des cycles</b>${sparkline(this.suivi.courbe, [COLORS[1], COLORS[2]], 480, 80, a.size)}</div>` +
         `<div class="feuille">${this.lignes.map((l) => `cycle ${l.cycle} · ${echap(l.texte)}`).join("<br>")}</div>` +

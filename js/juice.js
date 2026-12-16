@@ -2,6 +2,7 @@
 // secousse, tampon, toast, confettis, sons de synthèse. Sans dépendance.
 
 import { iconifier } from "./icones.js";
+import { R } from "./reglages.js";
 
 export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
@@ -28,11 +29,11 @@ export function rouler(el, cible, duree = 500) {
 }
 
 // Le facteur de juice (Kevin, 16/12 : « réduit légèrement ») : secousses, zooms, particules,
-// confettis sont multipliés par lui. 1 = la version du 11/12.
-export const JUICE = 0.7;
+// confettis sont multipliés par lui ; réglable dans le panneau de debug (R.juice.facteur).
+export const JUICE = () => R.juice.facteur;
 
 export function secouer(el, force = 1) {
-  el.style.setProperty("--force", force * JUICE);
+  el.style.setProperty("--force", force * R.juice.facteur * R.juice.secousse);
   el.classList.remove("secousse"); void el.offsetWidth; el.classList.add("secousse");
 }
 export function flash(el, classe = "flash") {
@@ -45,10 +46,11 @@ export function tampon(texte, x, y, couleur = "#ffcd75", parent = document.body)
   el.className = "tampon"; el.textContent = texte; el.style.color = couleur;
   el.style.left = x + "px"; el.style.top = y + "px";
   parent.appendChild(el);
-  setTimeout(() => el.remove(), 1200);
+  setTimeout(() => el.remove(), R.juice.tamponDuree);
 }
 
-export function toast(texte, type = "info", duree = 2600) {
+export function toast(texte, type = "info", duree = null) {
+  duree = duree ?? R.juice.toastDuree;
   let zone = document.getElementById("toasts");
   if (!zone) { zone = document.createElement("div"); zone.id = "toasts"; document.body.appendChild(zone); }
   const el = document.createElement("div");
@@ -77,7 +79,8 @@ export function apres(conteneur, pos) {
 }
 
 // Les confettis : des particules sur un canvas posé par-dessus la page.
-export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"], n = Math.round(160 * JUICE), duree = 3200) {
+export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"], n = null, duree = 3200) {
+  n = n ?? Math.round(R.juice.confettis * R.juice.facteur);
   const c = document.createElement("canvas");
   c.className = "confettis"; c.width = innerWidth; c.height = innerHeight;
   document.body.appendChild(c);
@@ -105,7 +108,7 @@ export function confettis(couleurs = ["#3d8bff", "#ffcd75", "#a7f070", "#f4f4f4"
 export class Particules {
   constructor() { this.liste = []; }
   eclat(x, y, couleur, n = 18, vitesse = 6) {
-    for (let i = 0; i < Math.round(n * JUICE); i++) {
+    for (let i = 0; i < Math.round(n * R.juice.facteur * R.juice.particules); i++) {
       const a = Math.random() * Math.PI * 2, v = vitesse * (0.4 + Math.random());
       this.liste.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 1, couleur, r: 3 + Math.random() * 4 });
     }
@@ -128,6 +131,7 @@ export class Sons {
   basculer() { this.coupe = !this.coupe; try { localStorage.setItem("tournoi.sons.coupe", JSON.stringify(this.coupe)); } catch { /* */ } if (!this.coupe) this.reveiller(); return this.coupe; }
   note(freq, duree = 0.08, type = "square", gain = 0.06, quand = 0, glisse = null) {
     if (this.coupe || !this.ctx) return;
+    gain *= R.sons.gain;
     const t = this.ctx.currentTime + quand;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -164,9 +168,10 @@ export function boutonMuet(barre, sons) {
 }
 
 // Le zoom de la caméra sur un point du cadre (en fraction 0..1), puis retour.
-export function zoomSur(el, fx, fy, force = 1.6, entree = 250, tenue = 400, sortie = 300) {
+export function zoomSur(el, fx, fy, force = null, entree = null, tenue = null, sortie = null) {
   if (muet.actif) return;
-  force = 1 + (force - 1) * JUICE;
+  force = 1 + ((force ?? R.juice.zoomCss) - 1) * R.juice.facteur;
+  entree = entree ?? R.juice.zoomEntree; tenue = tenue ?? R.juice.zoomTenue; sortie = sortie ?? R.juice.zoomSortie;
   el.style.transformOrigin = `${(fx * 100).toFixed(1)}% ${(fy * 100).toFixed(1)}%`;
   el.style.transition = `transform ${entree}ms cubic-bezier(.2,.9,.2,1)`;
   el.style.transform = `scale(${force})`;
@@ -215,7 +220,7 @@ export class Musique {
     this.timer = setInterval(() => this.planifier(), 60);
   }
   arreter() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.gain) { try { this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); } catch { /* */ } } }
-  tempo() { return 110 + 50 * Math.min(1, Math.max(0, this.progres)); }
+  tempo() { return R.sons.tempoMin + (R.sons.tempoMax - R.sons.tempoMin) * Math.min(1, Math.max(0, this.progres)); }
   note(freq, t, duree, type, gain) {
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.value = freq;

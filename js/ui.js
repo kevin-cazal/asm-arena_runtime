@@ -5,6 +5,8 @@ import { Arena, assemble, AssembleError, DEFAULTS, REGISTER_LABELS, TAILLES, LIB
 import { Ecran } from "./ecran.js";
 import { monterDisposition } from "./disposition.js";
 import { iconifier } from "./icones.js";
+import { R } from "./reglages.js";
+import { monterDebug } from "./debug.js";
 import { BOTS, bot } from "./bots.js";
 import { install as installPlatform } from "./platform.js";
 import { COLORS } from "./dessin.js";
@@ -85,6 +87,14 @@ function changerMode(m, depuisOnglet = false) {
 disposition = monterDisposition($("dock"), { surOnglet: (id) => { if (pret) changerMode(id === "ecran" ? "libre" : "match", true); } });
 if (!disposition) document.body.classList.add("sans-dock");
 window.AsmArenaDisposition = disposition;   // pour les tests de la page
+// Le panneau de debug (Kevin, 16/12) : ?debug=1, ou Ctrl+Maj+D ; un onglet à côté du code.
+function ouvrirDebug() {
+  const el = $("panneau-debug"); if (!el) return;
+  if (!el.dataset.monte) { monterDebug(el); el.dataset.monte = "1"; }
+  if (disposition && !disposition.getPanel("debug")) disposition.addPanel({ id: "debug", component: "debug", title: "Debug", position: { referencePanel: "code", direction: "within" } });
+  if (disposition) disposition.montrer("debug"); else el.hidden = false;
+}
+document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.shiftKey && e.code === "KeyD") { e.preventDefault(); ouvrirDebug(); } });
 
 // ─── Les bots ──────────────────────────────────────────────────────────────
 for (const b of BOTS) { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; $("bot").appendChild(o); }
@@ -175,7 +185,7 @@ function boucle() {
   if (mode === "libre") {
     // une image de l'écran 30 fois par seconde : SYS vsync attend la suivante
     const t = performance.now();
-    if (t - derniereImage >= 1000 / LIBRE.IMAGES_PAR_SECONDE) { derniereImage = t; spectacle.arena.image(); }
+    if (t - derniereImage >= 1000 / R.moteur.imagesParSeconde) { derniereImage = t; spectacle.arena.image(); }
   }
   const fini = spectacle.image(Number($("vitesse").value)); dessiner();
   if (fini) { arreter(); finir(); return; }
@@ -199,7 +209,7 @@ function finir() {
   const a = spectacle.arena, w = a.winner();
   window.dispatchEvent(new CustomEvent("aa:match", { detail: { bot: botCourant, winner: w, cycles, score: { 1: a.finalScore(1), 2: a.finalScore(2) } } }));
   const boutons = [];
-  if (spectacle.decisif > 100) boutons.push({ id: "decisif", label: "Revoir le moment décisif", primaire: true, action: (v) => { v.fermer(); voileFin = null; spectacle.revoirDecisif(); dessiner(); lancer(); } });
+  if (spectacle.decisif > R.ralenti.decisifSeuil) boutons.push({ id: "decisif", label: "Revoir le moment décisif", primaire: true, action: (v) => { v.fermer(); voileFin = null; spectacle.revoirDecisif(); dessiner(); lancer(); } });
   boutons.push({ id: "rejouer", label: "Rejouer ce match", action: (v) => { v.fermer(); voileFin = null; reset(false); lancer(); } });
   boutons.push({ id: "feuille", label: "Feuille de match", action: () => spectacle.telecharger(`Feuille de match — toi contre ${bot(botCourant).name}`, `feuille-bot-${botCourant}.txt`) });
   boutons.push({ id: "fermer", label: "Retour au code", action: (v) => { v.fermer(); voileFin = null; source.focus(); } });
@@ -245,3 +255,4 @@ installPlatform(reglerMatch, (b, code, err) => {
 pret = true;
 if (disposition) disposition.montrer(mode === "libre" ? "ecran" : "arene");
 reset(true);
+try { if (new URLSearchParams(location.search).get("debug") === "1") ouvrirDebug(); } catch { /* rien */ }

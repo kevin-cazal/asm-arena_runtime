@@ -1,5 +1,6 @@
 // Le dessin de la mémoire sur un canvas : partagé par l'arène (ui.js) et le rejeu du tournoi.
 import { texteMot } from "./vm.js";
+import { R } from "./reglages.js";
 export const COLORS = { 0: "#2a2f45", 1: "#3d8bff", 2: "#e14b4b" };
 const MUR = "#0b0c12";
 export const GRID_BG = "#0f1117";   // le fond entre les cases : plus sombre qu'une case à personne
@@ -15,7 +16,7 @@ export function geometrie(canvas, size, cols = 16, vue = null) {
   // la grille ne quitte pas le canvas : bornée quand elle dépasse, centrée quand elle est plus petite
   ox = cols * w >= canvas.width ? Math.min(0, Math.max(canvas.width - cols * w, ox)) : (canvas.width - cols * w) / 2;
   oy = rows * h >= canvas.height ? Math.min(0, Math.max(canvas.height - rows * h, oy)) : (canvas.height - rows * h) / 2;
-  return { w, h, ox, oy, cols, rows, detail: vue && vue.detail === false ? false : Math.min(w, h) >= DETAIL_MIN };
+  return { w, h, ox, oy, cols, rows, detail: vue && vue.detail === false ? false : Math.min(w, h) >= R.camera.detailMin };
 }
 
 // `fx` (facultatif, le rejeu) : { pops: Map(case -> instant de l'écriture, ms), maintenant }.
@@ -37,7 +38,7 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null, vue = null)
     ctx.fillStyle = arena.murs && arena.murs.has(i) ? MUR : COLORS[arena.owner[i]];
     let pop = 0;
     if (fx && fx.pops.has(i)) {
-      const age = (fx.maintenant - fx.pops.get(i)) / 260;
+      const age = (fx.maintenant - fx.pops.get(i)) / Math.max(1, R.juice.popDuree);
       if (age >= 1) fx.pops.delete(i); else pop = 1 - age;
     }
     if (pop > 0) {
@@ -91,7 +92,7 @@ export function dessinerMemoire(canvas, arena, cols = 16, fx = null, vue = null)
   for (const p of arena.procs) {
     // la traînée : les dernières cases exécutées, de plus en plus pâles
     if (fx && fx.trainee && p.trace.length) {
-      const n = Math.min(6, p.trace.length);
+      const n = Math.min(R.juice.trainee, p.trace.length);
       for (let k = 0; k < n; k++) {
         const t = p.trace[p.trace.length - 1 - k];
         const x = ox + (t.addr % cols) * w, y = oy + Math.floor(t.addr / cols) * h;

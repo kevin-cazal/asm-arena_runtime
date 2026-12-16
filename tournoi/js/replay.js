@@ -2,6 +2,10 @@
 // le même match ; le spectacle est celui de js/spectacle.js, partagé avec l'arène de l'atelier.
 // Mode enchaîné (projecteur) : ?file=id1,id2&retour=1 joue les matchs l'un après l'autre.
 import { iconifier } from "../../js/icones.js";
+import { R } from "../../js/reglages.js";
+import { monterDebug } from "../../js/debug.js";
+// Le panneau de debug (?debug=1) : flottant à droite, par-dessus le rejeu.
+try { if (new URLSearchParams(location.search).get("debug") === "1") { const d = document.createElement("div"); d.id = "panneau-debug"; d.className = "debug-flottant"; document.body.appendChild(d); monterDebug(d); } } catch { /* rien */ }
 import { Arena, assemble } from "../../js/vm.js";
 import { Spectacle } from "../../js/spectacle.js";
 import { COLORS } from "../../js/dessin.js";
@@ -50,7 +54,7 @@ function lancer() {
 function terminer() {
   const nomFichier = `feuille-${record.a.name}-${record.b.name}.txt`.replace(/\s+/g, "_");
   const boutons = [];
-  if (spectacle.decisif > 100) boutons.push({ id: "decisif", label: "Revoir le moment décisif", primaire: true, action: (v) => { v.fermer(); spectacle.revoirDecisif(); lancer(); } });
+  if (spectacle.decisif > R.ralenti.decisifSeuil) boutons.push({ id: "decisif", label: "Revoir le moment décisif", primaire: true, action: (v) => { v.fermer(); spectacle.revoirDecisif(); lancer(); } });
   boutons.push({ id: "revoir", label: "Revoir le match", action: (v) => { v.fermer(); creer(); lancer(); } });
   boutons.push({ id: "feuille", label: "Feuille de match", action: () => spectacle.telecharger(`Feuille de match — ${record.a.name} contre ${record.b.name}`, nomFichier) });
   boutons.push({ id: "fermer", label: enchaine ? "Match suivant" : "Fermer", action: suivant });

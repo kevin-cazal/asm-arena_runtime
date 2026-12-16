@@ -71,3 +71,13 @@ body.mode-libre .hud, body.mode-libre #choix-bot, body.mode-libre #choix-memoire
 /* Les boutons à icône seule (js/icones.js) : le libellé est dans title. */
 button.icone-seule { display: inline-flex; align-items: center; justify-content: center; padding: 6px 9px; }
 .icone { display: block; }
+
+/* Le panneau de debug : brut, il disparaîtra. */
+#panneau-debug { font: 12px var(--mono); overflow: auto; }
+.debug-titre { position: sticky; top: 0; background: var(--panel); padding: 6px 0; }
+.debug-note { color: var(--muted); }
+.debug-groupe { margin: 10px 0 4px; color: var(--c1); text-transform: uppercase; letter-spacing: .06em; }
+.debug-ligne { display: grid; grid-template-columns: 1fr 140px 80px; gap: 8px; align-items: center; padding: 2px 0; }
+.debug-ligne input[type=number] { font: inherit; background: #12141c; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#debug-json { background: #0f1117; padding: 8px; border-radius: 6px; white-space: pre; user-select: all; }
+.debug-flottant { position: fixed; top: 54px; right: 8px; width: 520px; max-height: calc(100vh - 62px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; z-index: 50; font: 12px var(--mono); }
