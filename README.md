@@ -121,6 +121,21 @@ image et prend le clavier quand on clique dessus (cadre bleu). La page donne une
 Le curseur de vitesse va jusqu'à 20 000 cycles par seconde. Quand tous les programmes sont
 arrêtés, la boucle s'arrête (« Programme arrêté (STP) »).
 
+## Les tests
+
+- `node --test tests/*.test.js` : le moteur (assembleur, machine, bots, cartes, mode libre, sprites).
+- `node tests/e2e/run.js [filtre]` : le runtime dans un vrai navigateur (Kevin, 16/12 : un test de
+  bout en bout avant de livrer). Démarre un serveur statique et le serveur du tournoi, puis joue
+  les scénarios de `tests/e2e/*.test.js` : l'arène (panneaux, icônes, erreurs, limite de taille,
+  un match jusqu'à l'écran de fin et le code de validation, pas à pas, menus, adresse, son et
+  effets retenus), la caméra (zoom par colonnes, défilement), le mode libre (onglets, programme
+  par mode, écran, clavier, sprite, pas de défilement de page), le panneau de debug, la plateforme
+  (`tests/harness-plateforme.html` : étapes → mode, carte, bot ; le code `arene{…}` proposé ;
+  `ADAPTATEUR=<url du fichier asm-arena.js>`), le tournoi (API complète, rejeu avec caméra
+  automatique, page des participants). `CHROME=<chromium>`, `PW_MODULE=<dossier avec
+  playwright-core dans node_modules>`, `URL=https://…/runtime/asm-arena/latest/` pour viser une
+  instance. `tests/e2e-disposition.js` : les rechargements avec une disposition enregistrée.
+
 ## Les fichiers
 
 | Fichier | Rôle |

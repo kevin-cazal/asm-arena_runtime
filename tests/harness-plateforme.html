@@ -22,7 +22,7 @@
   const PROTOCOL = 1, cadre = document.getElementById("cadre"), journal = document.getElementById("journal");
   const params = { steps: { "*": { memoire: "grande", cycles: 2000, carte: "plaine", departs: "hasard", bot: 2, mode: "match" },
                             "Premier match : le bot 1": { memoire: "moyenne", bot: 1, departs: "fixe" }, "Murs": { carte: "couloirs" },
-                            "Bonjour": { mode: "libre" }, "Le curseur": { mode: "libre" } }, exercises: { "1": "1" } };
+                            "Bonjour": { mode: "libre" }, "Le curseur": { mode: "libre" } }, exercises: { "1": "1" }, token_secret: "harnais" };
   let etape = { name: "Premier match : le bot 1", id: 1 };
   const post = (m) => { m.wrp = PROTOCOL; cadre.contentWindow.postMessage(m, window.location.origin); };
   window.messages = [];
