@@ -1,0 +1,9 @@
+#panneau-machine { padding: 0; background: #15171f; }
+#scene3d { width: 100%; height: 100%; display: block; }
+.message-pc { margin-left: 12px; color: var(--muted); font-size: .92rem; max-width: 60ch; }
+.message-pc.alerte { color: #ffcd75; }
+#etapes li { margin: 4px 0; color: var(--muted); }
+#etapes li.fait { color: #a7f070; text-decoration: line-through; }
+#etapes li.courante { color: var(--fg); }
+.aide-moniteur { font: 12px var(--mono); color: var(--muted); background: #0f1117; padding: 8px; border-radius: 6px; }
+#panneau-ecran .ecran { max-width: 760px; }

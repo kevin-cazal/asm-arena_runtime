@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monter le PC — prototype</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/juice.css">
+<link rel="stylesheet" href="pc.css">
+<script src="../vendor/dockview-core/dockview-core.min.js"></script>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head>
+<body>
+<header class="barre">
+  <span class="titre">Monter le PC</span>
+  <button id="tourner" type="button">Tourner la pièce (R)</button>
+  <button id="ejecter" type="button">Éjecter la disquette</button>
+  <button id="allumer" type="button" class="primaire">Allumer</button>
+  <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, tourne-le, clique son support.</span>
+</header>
+<div id="dock"></div>
+<main id="contenus">
+  <section class="panneau grand" id="panneau-machine"><canvas id="scene3d"></canvas></section>
+  <section class="panneau arene grand" id="panneau-ecran">
+    <div id="ecran" class="ecran" aria-label="L'écran : clique dessus pour lui donner le clavier">
+      <canvas id="ecran-texte" width="320" height="200"></canvas>
+      <canvas id="ecran-tuiles" width="256" height="192" style="display:none"></canvas>
+      <div class="ecran-aide">Clique sur l'écran pour lui donner le clavier.</div>
+    </div>
+  </section>
+  <section class="panneau arene grand" id="panneau-memoire">
+    <canvas id="grille" width="960" height="480" aria-label="La mémoire, 128 cases par ligne"></canvas>
+    <div id="bandeau"></div><div id="etats" class="etats"></div>
+  </section>
+  <section class="panneau" id="panneau-aide">
+    <h2>Les étapes</h2>
+    <ol id="etapes">
+      <li data-etape="cpu">Poser le processeur : le point doré dans le coin du triangle.</li>
+      <li data-etape="ram">Insérer la barrette : l'encoche en face de l'ergot.</li>
+      <li data-etape="lecteur">Brancher le lecteur : l'ergot de la nappe dans le creux.</li>
+      <li data-etape="allume">Allumer. Sans disquette, le BIOS attend un système.</li>
+      <li data-etape="os">Insérer la disquette OS, rallumer : le moniteur répond.</li>
+      <li data-etape="programme">Au moniteur : <code>3000: SET r0 #65 ; SYS putc ; STP</code> puis <code>3000R</code>.</li>
+      <li data-etape="tuyau">Éjecter OS, insérer X, <code>L 3000</code> ; éjecter, insérer Y, <code>L 4000</code> ; <code>P 3000 4000</code>.</li>
+    </ol>
+    <h2>Le moniteur</h2>
+    <pre class="aide-moniteur">3000          la case 3000
+3000.3010     les cases 3000 à 3010
+3000: 5 7     déposer des nombres
+3000: SET r1 #5 ; STP   déposer des instructions
+3000R         lancer ce qui est en 3000
+L 3000        recopier la disquette en 3000
+P 3000 4000   un tuyau de 3000 vers 4000
+D · C · ?     disquette · effacer · aide</pre>
+  </section>
+</main>
+<script type="module" src="js/pc.js"></script>
+</body>
+</html>

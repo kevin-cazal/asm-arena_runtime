@@ -56,6 +56,12 @@
 //   de lignes, r3 = la case de la tuile du coin haut gauche (TUILES + y × 32 + x), r0 = la
 //   couleur ; un bit à 1 peint la tuile, un bit à 0 ne touche à rien ; la couleur 0 efface.
 //   Ni XOR ni collision. Coût : 1 cycle + une ligne par cycle.
+// - La piste « Monter le PC » (Kevin, 17/12) : une disquette est une suite de mots (une image de
+//   programme) insérée dans la machine (arena.inserer) ; SYS load la recopie en mémoire à partir
+//   de r1 (r3 = le nombre de mots, −1 sans disquette). SYS pipe lance deux programmes déjà en
+//   mémoire, X à l'adresse r1 et Y à l'adresse r2 : ce que X écrit avec putc/putn, Y le lit avec
+//   getc (−1 quand X est arrêté et le tuyau vide) ; r3 = 0. Un programme peut aussi être lancé
+//   depuis la mémoire sans source (arena.lancerA : le moniteur du PC).
 //
 // Pas de dépendance : ce fichier tourne dans le navigateur et dans node --test.
 
@@ -131,7 +137,20 @@ export const SYSCALLS = {
   putn: { num: 7, label: "écriture", cycles: () => 1, libre: true },
   vsync: { num: 8, label: "attente de l'image", cycles: () => 1, libre: true },
   sprite: { num: 9, label: "sprite", cycles: (proc) => 1 + Math.min(Math.max(proc.regs[2], 0), R.moteur.spriteMaxLignes), libre: true },
+  load: { num: 10, label: "chargement", cycles: (proc, opt, arena) => 1 + Math.ceil(((arena && arena.disquette) ? arena.disquette.mots.length : 0) / 2), libre: true },
+  pipe: { num: 11, label: "tuyau", cycles: () => 2, libre: true },
 };
+
+// L'image d'un programme assemblé : ses mots, tels que loadCode les pose (le contenu d'une disquette).
+export function imageProgramme(program) {
+  const mots = [];
+  for (const instr of program) {
+    if (instr.op === null) { mots.push(...instr.data); continue; }
+    mots.push({ op: instr.op, line: instr.line });
+    for (const arg of instr.args) mots.push({ arg, line: instr.line });
+  }
+  return mots;
+}
 
 // mulberry32 : un générateur à graine, le même partout. Jamais Math.random dans le moteur.
 export function rng(seed) {
@@ -332,6 +351,8 @@ export class Arena {
     this.random = rng(this.opt.seed);
     // Le mode libre : le curseur de l'écran texte, les touches, le compteur d'images.
     this.curseur = 0; this.images = 0; this.saisie = null;
+    // La piste PC : la disquette insérée ({ nom, mots }) et les tuyaux entre programmes.
+    this.disquette = null;
     // Les départs des deux couleurs : un générateur à part, pour que SYS random tire la
     // même suite quel que soit le mode de départ.
     this.starts = departs(this.size, this.opt.departs, rng((this.opt.seed ^ 0x5bd1e995) >>> 0), { murs: this.opt.murs || [], zone: this.opt.zone });
@@ -350,6 +371,17 @@ export class Arena {
     const p = this.spawn(1, program, 0, name, LIBRE.PROG);
     return p;
   }
+  // Lance ce qui est déjà en mémoire à l'adresse `base` (le moniteur du PC, SYS pipe) : pas de
+  // source, rien à poser ; `entree`/`sortie` : les tuyaux (une file de codes) à la place du
+  // clavier et de l'écran.
+  lancerA(base, { name = `programme @${base}`, color = 1, entree = null, sortie = null } = {}) {
+    const vide = []; vide.taille = 0;
+    const p = this.spawn(color, vide, 0, name, base);
+    p.entree = entree; p.sortie = sortie;
+    return p;
+  }
+  inserer(disquette) { this.disquette = disquette ? { nom: disquette.nom, mots: [...disquette.mots] } : null; }
+  retirer() { this.disquette = null; }
 
   // Pose un programme : couleur 1 ou 2, source assemblée, position de départ. Un programme
   // plus grand qu'un quart de la mémoire est refusé.
@@ -358,7 +390,7 @@ export class Arena {
       throw new Error(`Le programme occupe ${tailleCode(program)} cases ; ${tailleMax(this.size)} au plus dans une mémoire de ${this.size} cases.`);
     }
     const proc = {
-      color, name: name || `programme ${color}`, program, start: this.wrap(start), base: this.wrap(base === null ? start : base),
+      color, name: name || `programme ${color}`, program, start: this.wrap(start), base: this.wrap(base === null ? start : base), entree: null, sortie: null,
       pc: this.wrap(base === null ? start : base), regs: new Array(this.opt.registers).fill(0), written: new Set(),
       flags: { z: false, n: false },
       state: "running", respawnAt: null, crashes: 0, trace: [], clone: false, block: null,
@@ -530,13 +562,25 @@ export class Arena {
         if (call.libre && !this.opt.libre) { this.crash(proc, `SYS ${name} : pas d'écran dans un match`); return; }
         this.events.push({ cycle: this.cycle, color: proc.color, kind: "syscall", detail: name });
         if (name === "putc" || name === "putn") {
-          // écrire ne bloque pas : un cycle, comme une instruction
-          if (name === "putc") this.ecrireCar(proc.regs[0], proc.color);
-          else for (const ch of String(proc.regs[0])) this.ecrireCar(ch.charCodeAt(0), proc.color);
+          // écrire ne bloque pas : un cycle, comme une instruction ; dans un tuyau, le code part dans la file
+          const codes = name === "putc" ? [proc.regs[0]] : [...String(proc.regs[0])].map((ch) => ch.charCodeAt(0));
+          for (const code of codes) { if (proc.sortie) proc.sortie.push(code); else this.ecrireCar(code, proc.color); }
           return;
         }
+        if (name === "load") {
+          if (!this.disquette) { proc.regs[3] = -1; proc.written.add(3); return; }
+          this.disquette.mots.forEach((m, k) => { const a = this.wrap(proc.regs[1] + k); this.cells[a] = typeof m === "object" && m !== null ? { ...m } : m; this.owner[a] = proc.color; });
+          proc.regs[3] = this.disquette.mots.length; proc.written.add(3);
+        }
+        if (name === "pipe") {
+          const file = [];
+          const x = this.lancerA(this.wrap(proc.regs[1]), { name: `X @${this.wrap(proc.regs[1])}`, color: proc.color, sortie: file });
+          this.lancerA(this.wrap(proc.regs[2]), { name: `Y @${this.wrap(proc.regs[2])}`, color: proc.color, entree: { file, source: x } });
+          proc.regs[3] = 0; proc.written.add(3);
+          this.events.push({ cycle: this.cycle, color: proc.color, kind: "pipe", detail: `${proc.regs[1]}|${proc.regs[2]}` });
+        }
         proc.state = "blocked";
-        proc.block = { name, label: call.label, until: this.cycle + call.cycles(proc, this.opt), resume: this.wrap(pc + 1 + args.length), started: this.cycle };
+        proc.block = { name, label: call.label, until: this.cycle + call.cycles(proc, this.opt, this), resume: this.wrap(pc + 1 + args.length), started: this.cycle };
         if (name === "memset") {
           proc.block.band = { addr: proc.regs[1], n: Math.min(Math.max(proc.regs[2], 0), this.opt.memsetMax), value: proc.regs[0], done: 0 };
         }
@@ -559,7 +603,13 @@ export class Arena {
   // leur effet à la fin du blocage.
   stepBlocked(proc) {
     const b = proc.block;
-    if (b.attente === "touche") {
+    if (b.attente === "touche" && proc.entree) {
+      // dans un tuyau : un code de la file, ou −1 quand la source est arrêtée et la file vide
+      const e = proc.entree;
+      if (e.file.length) { proc.regs[3] = e.file.shift(); proc.written.add(3); }
+      else if (e.source && (e.source.state === "stopped" || e.source.state === "dead" || e.source.state === "faulty")) { proc.regs[3] = -1; proc.written.add(3); }
+      else return;
+    } else if (b.attente === "touche") {
       const code = this.cells[LIBRE.CLAVIER];
       if (typeof code !== "number" || code === 0) return;
       proc.regs[3] = code; proc.written.add(3); this.cells[LIBRE.CLAVIER] = 0;

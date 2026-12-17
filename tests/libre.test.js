@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as vm from "../js/vm.js";
 import { Arena, assemble, AssembleError, LIBRE, tailleCode, tailleMax } from "../js/vm.js";
 
 const src = (...lines) => lines.join("\n");
@@ -88,4 +89,25 @@ test("BIN pose une ligne de bits ; SYS sprite peint les bits à 1 avec r0 à par
   assert.equal(tuile(1, 2), 0);                                   // effacé avec la couleur 0
   assert.equal(tuile(5, 2), 7); assert.equal(tuile(12, 2), 7);     // redessiné 4 tuiles plus loin, en blanc
   assert.throws(() => assemble("BIN 0102"), (e) => /0 et 1/.test(e.message));
+});
+
+test("une disquette : SYS load la recopie à r1 ; SYS pipe relie putc de X à getc de Y, −1 à la fin", () => {
+  const { imageProgramme } = vm;
+  // X : écrit « abc » puis s'arrête ; Y : lit jusqu'à −1 et écrit chaque lettre en majuscule
+  const X = imageProgramme(assemble(src("SET r1 #m", "b:", "LD r0 r1", "CMP r0 #0", "JZ f", "SYS putc", "INC r1", "JMP b", "f:", "STP", "m:", 'TXT "abc"')));
+  const Y = imageProgramme(assemble(src("b:", "SYS getc", "CMP r3 #0", "JLT f", "SET r0 r3", "SUB r0 #32", "SYS putc", "JMP b", "f:", "STP")));
+  const sans = libre();
+  const p0 = sans.poserLibre(assemble("SYS load\nSTP")); sans.run(5);
+  assert.equal(p0.regs[3], -1);                                        // pas de disquette
+  // un OS qui charge X en 3000, Y en 4000, puis les relie par un tuyau
+  const b = libre();
+  const os = b.poserLibre(assemble(src("SET r1 #3000", "SYS load", "SET r1 #4000", "SYS load", "SET r1 #3000", "SET r2 #4000", "SYS pipe", "STP")));
+  b.inserer({ nom: "X", mots: X }); b.run(13);                        // SET r1 (3 cycles) + le blocage du load (1 + 11), avant le deuxième load
+  assert.equal(os.regs[3], X.length); assert.equal(b.cells[3000].op, "SET");
+  b.retirer(); b.inserer({ nom: "Y", mots: Y }); b.run(60);
+  assert.equal(os.state, "stopped");
+  assert.equal(b.procs.length, 3);
+  b.run(2000);
+  assert.deepEqual(b.procs.slice(1).map((p) => p.state), ["stopped", "stopped"]);
+  assert.equal(ligne(b, 0), "ABC");           // X n'a rien écrit à l'écran : tout est parti dans le tuyau
 });

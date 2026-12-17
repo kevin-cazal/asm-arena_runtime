@@ -39,7 +39,7 @@ const filtre = process.argv[2] || "";
 const statique = await serveurStatique(8791);
 const tournoi = await serveurTournoi(8792, path.join(RACINE, "server", "data-e2e"));
 const base = process.env.URL ? process.env.URL.replace(/\/?$/, "/") : "http://127.0.0.1:8791/";
-const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 const ctx = { browser, base, baseLocale: "http://127.0.0.1:8791/", tournoi: "http://127.0.0.1:8792/tournoi", racine: RACINE };
 let echecs = 0, total = 0;
 for (const f of fs.readdirSync(ICI).filter((x) => x.endsWith(".test.js")).sort()) {

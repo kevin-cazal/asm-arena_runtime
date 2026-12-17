@@ -79,6 +79,8 @@ montrée dans la conversation à chaque changement d'instruction). ISZ et ISN on
 | `SYS putn` | −15 | `r0` = le nombre | 1 | mode libre : écrit `r0` en décimal au curseur |
 | `SYS vsync` | −15 | — | 1 + l'attente | mode libre : bloque jusqu'à la prochaine image de l'écran (30 par seconde) |
 | `SYS sprite` | −15 | `r1` = adresse du sprite, `r2` = lignes (24 au plus), `r3` = case de la tuile du coin haut gauche, `r0` = couleur | 1 + une ligne par cycle | mode libre : chaque case du sprite est une ligne, ses 8 bits sont 8 tuiles ; un bit à 1 peint la tuile avec `r0`, un bit à 0 ne touche à rien ; la couleur 0 efface ; ni XOR ni collision (Kevin, 15/12, d'après CHIP-8) |
+| `SYS load` | −15 | `r1` = adresse de destination ; `r3` ← nombre de mots, −1 sans disquette | 1 + ⌈n/2⌉ | piste PC : recopie la disquette insérée (`arena.inserer`) en mémoire à partir de `r1` |
+| `SYS pipe` | −15 | `r1` = adresse de X, `r2` = adresse de Y ; `r3` ← 0 | 2 | piste PC : lance X et Y déjà en mémoire ; les `putc`/`putn` de X vont dans une file que les `getc` de Y lisent (−1 quand X est arrêté et la file vide) |
 | `SYS memset` | −15 | `r1` = adresse, `r2` = nombre de cases (32 au plus), `r0` = valeur écrite | 1 + ⌈n / 2⌉ | écrit `r0` dans `r2` cases à partir de l'adresse `r1`, deux cases par cycle pendant le blocage ; l'arène dit « remplissage » |
 
 Un appel système bloque le programme qui l'appelle : il n'exécute rien et ne peint rien
@@ -120,6 +122,19 @@ image et prend le clavier quand on clique dessus (cadre bleu). La page donne une
 30 fois par seconde (`arena.image()`) : `SYS vsync` attend la suivante, c'est la boucle d'un jeu.
 Le curseur de vitesse va jusqu'à 20 000 cycles par seconde. Quand tous les programmes sont
 arrêtés, la boucle s'arrête (« Programme arrêté (STP) »).
+
+## La piste « Monter le PC » (17 décembre 2026)
+
+`pc/index.html` : un autre atelier sur la même machine (Kevin, 17/12 ; le choix entre les deux
+reste à faire). La machine en 3D (three.js vendu dans `vendor/three/`, `pc/js/machine3d.js`) :
+une carte mère, un plateau de pièces, des détrompeurs (le point du processeur, l'encoche de la
+barrette, l'ergot de la nappe) ; on clique une pièce, on la tourne (R), on clique son support ;
+mal tournée elle cogne et revient. Le moniteur 3D affiche l'écran texte du mode libre. Allumer
+lance le BIOS ; avec la disquette OS insérée, le moniteur (`pc/js/moniteur.js`, donné, façon
+Wozmon, en décimal : `3000`, `3000.3010`, `3000: 5 7`, `3000: SET r1 #5 ; STP`, `3000R`,
+`L 3000`, `P 3000 4000`, `D`, `C`, `?`). Les disquettes (`pc/js/disquettes.js`) : OS, X · texte,
+X · nombres, Y · majuscules, Y · compte. Le sujet : `alternatif/` dans asm-territoire_subject.
+Tests : `tests/e2e/07-pc.test.js`.
 
 ## Les tests
 
