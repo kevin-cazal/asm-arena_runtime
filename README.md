@@ -167,6 +167,17 @@ processeur × sa charge dépasse ce que le refroidissement absorbe : au-dessus d
 divisée par 2, au-dessus de 90 par 4 (HUD dans la barre : crédits, cycles/s, degrés ; les
 ventilateurs 3D tournent avec la température). Tout est sauvé avec la machine (`pc.etat`).
 `params.steps[<étape>].credits` garantit les crédits d'une étape ouverte dans un navigateur neuf.
+La boutique est une vitrine : des cartes par rayon avec une vignette de chaque pièce rendue par
+three.js au chargement (`machine.vignette(type, palier)`), le prix, les badges d'énergie et de
+chaleur, un ruban « Montée » ou « Sur le plateau », et en tête le portefeuille, la jauge d'énergie
+et celle de température. Les prises sont crédibles (Kevin, 26/12) : VGA bleue à 15 broches et vis
+moletées, PS/2 violette à 6 broches, bloc ATX 24 broches avec ses fils de couleur ; les ports du
+fond sont placés pour rester visibles depuis la caméra de départ. Une pièce en main remplace la
+pièce montée du même type quand on clique celle-ci (elle cache son support).
+`machine.cible(nom)` donne la position à l'écran d'une pièce, d'un support, d'un bouton, de l'écran
+ou d'une disquette : le scénario « à la souris » de `tests/e2e/07-pc.test.js` monte toute la
+machine en cliquant la scène et en tapant R, allume par le bouton rouge, insère la disquette au
+clic, et achète par les cartes de la boutique.
 
 ## Les tests
 

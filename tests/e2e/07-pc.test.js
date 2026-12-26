@@ -124,4 +124,65 @@ export const tests = {
     assert.deepEqual(await M(() => window.AsmPc.machine.exporter().montees), { ecran: 0, clavier: 0, cpu: 2, refroidissement: 2, ram: 2, lecteur: 2, alim: 2 });
     assert.deepEqual(await M(() => [window.AsmPc.machine.etat.palierBoitier, window.AsmPc.jeu.boitiers, window.AsmPc.jeu.credits]), [2, [2], 4125 - 700 - 400 - 500 - 450 - 300 + 25 + 50 + 50]);   // les achats, la revente du boîtier beige, les primes « allumée » et « moniteur »
   },
+
+  "à la souris : monter toute la machine en cliquant la scène et en tapant R, le refus d'une pièce mal tournée, le bouton rouge du boîtier, la disquette, l'écran ; la boutique par ses cartes": async ({ page, base }) => {
+    await ouvrir(page, base); const M = (f, a) => page.evaluate(f, a);
+    // cliquer un objet de la scène : la machine dit où il est à l'écran
+    const cliquer = async (nom) => { const c = await M((n) => window.AsmPc.machine.cible(n), nom); assert.ok(c, `pas de cible ${nom}`); await page.mouse.click(c.x, c.y); };
+    const attendreEtat = (f, arg, msg) => page.waitForFunction(f, arg, { timeout: 15000 }).catch(() => { throw new Error(msg); });
+    // le processeur : pris à la souris, posé mal tourné (refus), tourné avec R, posé
+    await cliquer("cpu:0"); await attendreEtat(() => window.AsmPc.machine.selection === "cpu:0", null, "le clic sur le processeur ne l'a pas pris");
+    await cliquer("support:cpu"); await attendreEtat(() => /point doré/.test(document.getElementById("message").textContent), null, "pas de refus pour le processeur mal tourné");
+    assert.equal(await M(() => window.AsmPc.machine.etat.cpu), null);
+    await page.waitForTimeout(1000);   // la pièce revient de son choc
+    for (let k = 0; k < 2; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
+    assert.equal(await M(() => window.AsmPc.machine.pieces["cpu:0"].rotation), 0);
+    await cliquer("support:cpu"); await attendreEtat(() => window.AsmPc.machine.etat.cpu === "cpu:0", null, "le processeur ne s'est pas posé au clic");
+    await page.waitForTimeout(1000);
+    // le radiateur : pris, posé sur le processeur (en cliquant le processeur posé)
+    await cliquer("refroidissement:0"); await attendreEtat(() => window.AsmPc.machine.selection === "refroidissement:0", null, "le radiateur n'a pas été pris");
+    await cliquer("cpu:0"); await attendreEtat(() => window.AsmPc.machine.etat.refroidissement === "refroidissement:0", null, "le radiateur ne s'est pas posé sur le processeur");
+    await page.waitForTimeout(1000);
+    // les autres pièces : prendre, tourner avec R, poser sur le support
+    for (const [type, tours] of [["ram", 3], ["lecteur", 2], ["ecran", 2], ["clavier", 3], ["alim", 2]]) {
+      await cliquer(`${type}:0`); await attendreEtat((t) => window.AsmPc.machine.selection === `${t}:0`, type, `${type} n'a pas été pris au clic`);
+      await page.waitForTimeout(500);
+      for (let k = 0; k < tours; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
+      await cliquer(`support:${type}`); await attendreEtat((t) => window.AsmPc.machine.etat[t] === `${t}:0`, type, `${type} ne s'est pas posé au clic`);
+      await page.waitForTimeout(1100);
+    }
+    await attendreEtat(() => window.AsmPc.machine.etat.boitier, null, "le boîtier n'est pas descendu");
+    assert.deepEqual(await faites(page), ["cpu", "radiateur", "ram", "lecteur", "brancher"]);
+    await page.waitForTimeout(1200);
+    // le bouton rouge de la façade allume ; la caméra va sur l'écran ; le terminal arrive
+    await cliquer("bouton"); await attendreEtat(() => window.AsmPc.allume, null, "le bouton rouge n'a pas allumé");
+    await page.waitForFunction(() => document.getElementById("terminal").classList.contains("visible"), null, { timeout: 15000 });
+    await attendre(page, /pas de systeme[\s\S]*puis redemarre\./);
+    // l'établi : la disquette OS au clic, l'écran au clic, Redémarrer : le moniteur
+    await page.click("#t-etabli"); await attendreEtat(() => !window.AsmPc.machine.zoome && !window.AsmPc.machine.vol, null, "la caméra n'est pas revenue"); await page.waitForTimeout(400);
+    await cliquer("disquette:OS"); await attendreEtat(() => window.AsmPc.machine.etat.disquette === "OS", null, "la disquette OS n'est pas entrée au clic");
+    await page.waitForTimeout(800);
+    await cliquer("ecran"); await page.waitForFunction(() => document.getElementById("terminal").classList.contains("visible"), null, { timeout: 15000 });
+    await page.click("#t-reset"); await attendre(page, /MONITEUR 1.0[\s\S]*\n\\/);
+    assert.deepEqual(await M(() => window.AsmPc.jeu.primes), ["allume", "moniteur"]);
+    // la boutique par ses cartes : l'onglet, une carte avec sa vignette, Acheter (grisé sans crédits), puis avec des crédits
+    await page.click("#t-eteindre"); await page.waitForTimeout(1500);
+    await page.click(".onglet:has-text('La boutique')"); await page.waitForTimeout(300);
+    assert.ok(await page.isVisible("[data-carte='lecteur:1'] img"), "pas de carte pour le lecteur 256");
+    await page.waitForFunction(() => document.querySelector("[data-carte='lecteur:1'] img").getAttribute("src").startsWith("data:image/png"), null, { timeout: 20000 });
+    assert.equal(await page.isDisabled("[data-acheter='lecteur:1']"), true, "sans crédits, Acheter devrait être grisé");
+    await M(() => { window.AsmPc.jeu.credits = 650; window.AsmPc.redessinerBoutique(); });
+    await page.click("[data-acheter='lecteur:1']"); await attendreEtat(() => window.AsmPc.machine.surLePlateau("lecteur") && window.AsmPc.machine.surLePlateau("lecteur").id === "lecteur:1", null, "le lecteur 256 n'est pas arrivé sur le plateau");
+    assert.equal(await M(() => window.AsmPc.jeu.credits), 450);
+    assert.match(await page.textContent("[data-carte='lecteur:1'] .ruban"), /Sur le plateau/);
+    await page.waitForTimeout(900);
+    await page.click("#boitier"); await page.waitForTimeout(900);
+    await cliquer("lecteur:1"); await attendreEtat(() => window.AsmPc.machine.selection === "lecteur:1", null, "le lecteur 256 n'a pas été pris");
+    await page.waitForTimeout(500); for (let k = 0; k < 2; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
+    await cliquer("support:lecteur"); await attendreEtat(() => window.AsmPc.machine.etat.lecteur === "lecteur:1", null, "le lecteur 256 ne s'est pas posé");
+    await page.waitForTimeout(1200);
+    assert.match(await page.textContent("[data-carte='lecteur:1'] .ruban"), /Montée/); assert.match(await page.textContent("[data-carte='lecteur:0'] .ruban"), /Sur le plateau/);
+    await page.click("[data-revendre='lecteur:0']"); assert.equal(await M(() => window.AsmPc.jeu.credits), 475);
+    assert.deepEqual(await faites(page), ["cpu", "radiateur", "ram", "lecteur", "brancher", "allume", "os", "boutique"]);
+  },
 };

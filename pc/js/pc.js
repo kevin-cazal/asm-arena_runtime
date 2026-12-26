@@ -166,27 +166,37 @@ function revendre(type, k) {
   message(`${palier(type, k).nom} revendu : +${gain} crédits.`); hud(); sauver(); dessinerBoutique(); return true;
 }
 function dessinerBoutique() {
+  const dem = wattsDemandes(), disp = wattsDisponibles(), T = Math.round(jeu.temperature);
   $("b-credits").textContent = jeu.credits;
-  const dem = wattsDemandes(), disp = wattsDisponibles(); $("b-energie").textContent = `${dem} W / ${disp} W`; $("b-energie").className = dem > disp ? "brulant" : "";
-  $("b-temp").textContent = `${Math.round(jeu.temperature)} °`;
-  const lignes = [];
+  $("b-energie").textContent = `${dem} W / ${disp} W`; $("b-energie-barre").style.width = Math.min(100, (dem / disp) * 100) + "%"; $("b-energie-barre").classList.toggle("trop", dem > disp);
+  $("b-temp").textContent = `${T} °`; $("b-temp-barre").style.width = T + "%"; $("b-temp-barre").className = T > 90 ? "brulant" : T > 70 ? "chaud" : "";
+  const html = [];
   for (const [type, c] of Object.entries(CATALOGUE)) {
-    lignes.push(`<tr class="type"><th colspan="6">${c.nom}</th></tr>`);
+    html.push(`<section class="rayon"><h3>${c.nom}</h3><div class="cartes">`);
     c.paliers.forEach((p, k) => {
       const montee = type === "boitier" ? machine.etat.palierBoitier === k : machine.palier(type) === k;
-      const plateau = type !== "boitier" && machine.pieces[`${type}:${k}`] && !machine.pieces[`${type}:${k}`].posee;
-      let action;
-      if (montee) action = `<span class="etiquette montee">montée</span>`;
-      else if (plateau || (type === "boitier" && jeu.boitiers.includes(k))) { const r = peutRevendre(type, k); action = `<span class="etiquette">${type === "boitier" ? "possédé" : "sur le plateau"}</span> <button type="button" data-revendre="${type}:${k}" ${r ? `disabled title="${r}"` : ""}>Revendre (+${revente(p.prix)})</button>`; }
-      else { const r = peutAcheter(type, k); action = `<button type="button" data-acheter="${type}:${k}" ${r ? `disabled title="${r}"` : ""}>Acheter (${p.prix})</button>${r && r !== "possédée" ? `<small>${r}</small>` : ""}`; }
-      const energie = type === "alim" ? `fournit ${p.fournit} W` : p.watts ? `${p.watts} W` : "—";
-      const chaleur = type === "cpu" ? `chaleur ${p.chaleur}` : type === "refroidissement" ? `absorbe ${p.absorbe}` : "";
-      lignes.push(`<tr class="palier-${k}"><td>${p.nom}</td><td>${p.spec}</td><td>${energie}</td><td>${chaleur}</td><td>${p.prix} cr.</td><td>${action}</td></tr>`);
+      const attente = type === "boitier" ? jeu.boitiers.includes(k) && !montee : !!machine.pieces[`${type}:${k}`] && !machine.pieces[`${type}:${k}`].posee;
+      let pied = "", raison = "";
+      if (montee) pied = `<span class="prix">${p.prix} cr.</span><span class="badge">en place</span>`;
+      else if (attente) { const r = peutRevendre(type, k); pied = `<span class="prix">reprise ${revente(p.prix)} cr.</span><button type="button" data-revendre="${type}:${k}" ${r ? `disabled title="${r}"` : ""}>Revendre</button>`; if (r) raison = r; }
+      else { const r = peutAcheter(type, k); pied = `<span class="prix">${p.prix} cr.</span><button type="button" data-acheter="${type}:${k}" ${r ? `disabled title="${r}"` : ""}>Acheter</button>`; if (r && r !== "possédée") raison = r; }
+      const badges = [type === "alim" ? `fournit ${p.fournit} W` : p.watts ? `${p.watts} W` : "", type === "cpu" ? `chaleur ${p.chaleur}` : "", type === "refroidissement" ? `absorbe ${p.absorbe}` : ""].filter(Boolean).map((b) => `<span class="badge">${b}</span>`).join("");
+      const ruban = montee ? "Montée" : attente ? (type === "boitier" ? "Possédé" : "Sur le plateau") : "";
+      html.push(`<article class="carte palier-${k} ${montee ? "montee" : attente ? "plateau" : ""}" data-carte="${type}:${k}">${ruban ? `<span class="ruban">${ruban}</span>` : ""}<img src="${vignettes[`${type}:${k}`] || VIDE}" alt=""><div class="corps"><b>${p.nom}</b><span class="spec">${p.spec}</span><div class="badges">${badges}</div></div><footer>${pied}</footer>${raison ? `<small class="raison">${raison}</small>` : ""}</article>`);
     });
+    html.push("</div></section>");
   }
-  $("b-table").innerHTML = lignes.join("");
+  $("b-rayons").innerHTML = html.join("");
 }
-$("b-table").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const [type, k] = (b.dataset.acheter || b.dataset.revendre).split(":"); if (b.dataset.acheter) acheter(type, Number(k)); else revendre(type, Number(k)); });
+$("b-rayons").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const [type, k] = (b.dataset.acheter || b.dataset.revendre).split(":"); if (b.dataset.acheter) acheter(type, Number(k)); else revendre(type, Number(k)); });
+// Les vignettes des pièces : rendues une par image après le chargement, puis la boutique se redessine.
+const VIDE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='2'/%3E";
+const vignettes = {};
+(function preparerVignettes() {
+  const aFaire = []; for (const [type, c] of Object.entries(CATALOGUE)) c.paliers.forEach((_, k) => aFaire.push([type, k]));
+  const une = () => { const [type, k] = aFaire.shift(); try { vignettes[`${type}:${k}`] = machine.vignette(type, k); } catch { vignettes[`${type}:${k}`] = VIDE; } if (aFaire.length) requestAnimationFrame(une); else dessinerBoutique(); };
+  requestAnimationFrame(une);
+})();
 
 // ─── L'état sauvé : la machine (pièces, boîtier, disquette) et le jeu ──────
 function sauver() { try { localStorage.setItem(CLE_ETAT, JSON.stringify({ machine: machine.exporter(), jeu })); } catch { /* rien */ } }
@@ -286,4 +296,4 @@ let acc = 0, t0 = performance.now(), dernierHud = 0;
   if (!$("terminal").classList.contains("visible") || machine.vol || machine.anims.length) machine.rendre();   // sous le terminal, la 3D ne se redessine pas
   requestAnimationFrame(boucle);
 })(performance.now());
-window.AsmPc = { get arena() { return arena; }, get machine() { return machine; }, get moniteur() { return moniteur; }, get terminal() { return term; }, suivreEtape, get allume() { return allume; }, get bloque() { return bloque; }, jeu, acheter, revendre, spec, wattsDemandes, wattsDisponibles, cyclesParSeconde };   // pour les tests et l'adaptateur
+window.AsmPc = { get arena() { return arena; }, get machine() { return machine; }, get moniteur() { return moniteur; }, get terminal() { return term; }, suivreEtape, get allume() { return allume; }, get bloque() { return bloque; }, jeu, acheter, revendre, spec, wattsDemandes, wattsDisponibles, cyclesParSeconde, redessinerBoutique: dessinerBoutique };   // pour les tests et l'adaptateur

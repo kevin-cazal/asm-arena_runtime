@@ -45,9 +45,13 @@
     <div id="bandeau"></div><div id="etats" class="etats"></div>
   </section>
   <section class="panneau" id="panneau-boutique">
-    <div class="jauges"><span>Crédits <b id="b-credits">0</b></span><span>Énergie <b id="b-energie">0 W / 120 W</b></span><span>Température <b id="b-temp">0 °</b></span></div>
-    <p class="boutique-note">Chaque objectif atteint dans la machine rapporte des crédits. Une pièce achetée arrive sur le plateau : éteins la machine, monte-la à la place de l'ancienne, qui retourne au plateau. Une pièce revendue rend la moitié de son prix. Le bloc d'alimentation doit fournir l'énergie de toutes les pièces, sinon le BIOS s'arrête. Un processeur qui chauffe plus que son refroidissement n'absorbe ralentit.</p>
-    <table class="boutique"><tbody id="b-table"></tbody></table>
+    <header class="vitrine-tete">
+      <div class="portefeuille"><span class="etiq">Crédits</span><b id="b-credits">0</b></div>
+      <div class="jauge"><span class="etiq">Énergie <span id="b-energie">0 W / 120 W</span></span><div class="barre-jauge"><div id="b-energie-barre"></div></div></div>
+      <div class="jauge"><span class="etiq">Température <span id="b-temp">0 °</span></span><div class="barre-jauge"><div id="b-temp-barre"></div></div></div>
+    </header>
+    <p class="boutique-note">Chaque objectif atteint dans la machine rapporte des crédits. Une pièce achetée est livrée sur le plateau : éteins la machine, monte-la à la place de l'ancienne, qui retourne au plateau. La reprise d'une pièce rend la moitié de son prix. Le bloc d'alimentation doit fournir l'énergie de toutes les pièces, sinon le BIOS s'arrête ; un processeur qui chauffe plus que son refroidissement n'absorbe ralentit.</p>
+    <div id="b-rayons" class="rayons"></div>
   </section>
   <section class="panneau" id="panneau-aide">
     <h2>Les étapes</h2>

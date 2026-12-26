@@ -25,17 +25,30 @@
 .hud { display: inline-flex; gap: 12px; align-items: center; font-family: var(--mono); font-size: .85rem; color: var(--muted); margin-left: 4px; }
 .hud-item { display: inline-flex; gap: 4px; align-items: center; } .hud b { color: #ffcd75; font-weight: 600; }
 #hud-temp.chaud, .brulant, #b-energie.brulant { color: #ffa300; } #hud-temp.brulant { color: #e14b4b; }
-/* la boutique */
+/* la boutique : une vitrine, des rayons, des cartes avec la vignette de la pièce */
 #panneau-boutique { font-size: .88rem; }
-.jauges { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--mono); color: var(--muted); margin-bottom: 8px; } .jauges b { color: var(--fg); }
-.boutique-note { color: var(--muted); font-size: .82rem; margin: 0 0 10px; }
-table.boutique { width: 100%; border-collapse: collapse; }
-table.boutique td, table.boutique th { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle; text-align: left; }
-table.boutique tr.type th { font: 500 .78rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 12px; border-top: 0; }
-table.boutique td:nth-child(2), table.boutique td:nth-child(3), table.boutique td:nth-child(4) { color: var(--muted); font-size: .8rem; }
-table.boutique button { padding: 3px 8px; font-size: .8rem; } table.boutique button[disabled] { opacity: .45; cursor: not-allowed; }
-table.boutique small { display: block; color: var(--muted); font-size: .72rem; }
-.etiquette { font: 500 .72rem var(--mono); padding: 2px 6px; border-radius: 999px; background: #2a2f45; color: var(--muted); } .etiquette.montee { background: #1d2e22; color: #a7f070; }
+.vitrine-tete { display: grid; grid-template-columns: auto 1fr 1fr; gap: 14px; align-items: end; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: linear-gradient(135deg, #1b2740, #171a26); border: 1px solid var(--line); }
+.portefeuille { display: grid; } .portefeuille b { font: 600 1.5rem var(--mono); color: #ffcd75; line-height: 1.1; }
+.etiq { font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.barre-jauge { height: 8px; margin-top: 4px; border-radius: 999px; background: #2a2f45; overflow: hidden; }
+.barre-jauge > div { height: 100%; width: 0; border-radius: 999px; background: #3d8bff; transition: width .3s; }
+#b-energie-barre.trop { background: #e14b4b; } #b-temp-barre.chaud { background: #ffa300; } #b-temp-barre.brulant { background: #e14b4b; }
+.boutique-note { color: var(--muted); font-size: .8rem; margin: 0 0 12px; }
+.rayon h3 { font: 500 .78rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; display: flex; align-items: center; gap: 10px; }
+.rayon h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.carte { position: relative; display: flex; flex-direction: column; background: #171a26; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.carte.montee { border-color: #a7f070; box-shadow: 0 0 0 1px #a7f07044; } .carte.plateau { border-color: #ffcd75; }
+.carte img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: radial-gradient(ellipse at 50% 60%, #2e3450, #15171f 75%); display: block; }
+.carte .ruban { position: absolute; top: 8px; left: 8px; font: 600 .66rem var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #1d2e22; color: #a7f070; }
+.carte.plateau .ruban { background: #2e2a1a; color: #ffcd75; }
+.carte .corps { padding: 8px 10px 4px; display: grid; gap: 3px; } .carte .corps b { font-size: .9rem; } .carte .spec { color: var(--muted); font-size: .78rem; }
+.carte .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.carte .badge { font: 500 .68rem var(--mono); padding: 1px 6px; border-radius: 4px; background: #2a2f45; color: var(--muted); }
+.carte footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px 10px; }
+.carte .prix { font: 600 .9rem var(--mono); color: var(--fg); } .carte.palier-2 .prix { color: #ffcd75; } .carte.palier-1 .prix { color: #7fb3ff; }
+.carte footer button { padding: 4px 10px; font-size: .8rem; } .carte footer button[disabled] { opacity: .45; cursor: not-allowed; }
+.carte .raison { padding: 0 10px 8px; color: var(--muted); font-size: .7rem; }
 /* la pluie de pièces à chaque prime */
 .piece-or { position: absolute; top: -24px; z-index: 6; color: #ffcd75; pointer-events: none; animation: tombe 1.6s ease-in forwards; }
 .piece-or .icone { width: 22px; height: 22px; }
