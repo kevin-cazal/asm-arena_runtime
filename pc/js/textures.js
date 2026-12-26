@@ -87,3 +87,14 @@ export function touche() {
   g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(8, 6, 48, 20);
   return texture(c);
 }
+
+// La plaque d'une pièce : son palier en gros (« 1500 », « 8 Ki », « 256 »), lisible de dessus.
+export function plaque(texte, accent = "#9aa5c1", sous = "") {
+  const c = canvas(256, 128), g = c.getContext("2d");
+  g.fillStyle = "#f4f1e8"; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = accent; g.fillRect(0, 0, 256, 18); g.fillRect(0, 110, 256, 18);
+  g.fillStyle = "#15171f"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `bold ${texte.length > 5 ? 44 : 60}px sans-serif`; g.fillText(texte, 128, sous ? 54 : 64);
+  if (sous) { g.font = "24px sans-serif"; g.fillText(sous, 128, 92); }
+  return texture(c);
+}

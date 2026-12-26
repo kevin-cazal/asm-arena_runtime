@@ -19,6 +19,7 @@
   <button id="ejecter" type="button">Éjecter la disquette</button>
   <button id="boitier" type="button" hidden>Retirer le boîtier</button>
   <button id="allumer" type="button" class="primaire">Allumer</button>
+  <span class="hud" title="crédits · vitesse du processeur · température"><span class="hud-item"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a3 3 0 1 0 0 5"/></svg><b id="hud-credits">0</b></span><span class="hud-item" id="hud-vitesse">300 c/s</span><span class="hud-item" id="hud-temp">0 °</span></span>
   <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, tourne-le, clique son support.</span>
 </header>
 <div id="dock"></div>
@@ -43,10 +44,16 @@
     <canvas id="grille" width="960" height="480" aria-label="La mémoire, 128 cases par ligne"></canvas>
     <div id="bandeau"></div><div id="etats" class="etats"></div>
   </section>
+  <section class="panneau" id="panneau-boutique">
+    <div class="jauges"><span>Crédits <b id="b-credits">0</b></span><span>Énergie <b id="b-energie">0 W / 120 W</b></span><span>Température <b id="b-temp">0 °</b></span></div>
+    <p class="boutique-note">Chaque objectif atteint dans la machine rapporte des crédits. Une pièce achetée arrive sur le plateau : éteins la machine, monte-la à la place de l'ancienne, qui retourne au plateau. Une pièce revendue rend la moitié de son prix. Le bloc d'alimentation doit fournir l'énergie de toutes les pièces, sinon le BIOS s'arrête. Un processeur qui chauffe plus que son refroidissement n'absorbe ralentit.</p>
+    <table class="boutique"><tbody id="b-table"></tbody></table>
+  </section>
   <section class="panneau" id="panneau-aide">
     <h2>Les étapes</h2>
     <ol id="etapes">
       <li data-etape="cpu">Poser le processeur : le point doré dans le coin du triangle.</li>
+      <li data-etape="radiateur">Poser le radiateur sur le processeur.</li>
       <li data-etape="ram">Insérer la barrette : l'encoche en face de l'ergot.</li>
       <li data-etape="lecteur">Brancher le lecteur : l'ergot de la nappe dans le creux.</li>
       <li data-etape="brancher">Brancher l'écran, le clavier et le bloc d'alimentation sur leurs ports.</li>
@@ -54,6 +61,7 @@
       <li data-etape="os">Insérer la disquette OS, redémarrer : le moniteur répond.</li>
       <li data-etape="programme">Au moniteur : <code>3000: SET r0 #65 ; SYS putc ; STP</code> puis <code>3000R</code>.</li>
       <li data-etape="tuyau">Éjecter OS, insérer X, <code>L 3000</code> ; éjecter, insérer Y, <code>L 4000</code> ; <code>P 3000 4000</code>.</li>
+      <li data-etape="boutique">Dans la boutique : acheter le lecteur 256 mots et le monter à la place du premier.</li>
     </ol>
     <h2>Le moniteur</h2>
     <pre class="aide-moniteur">3000          la case 3000

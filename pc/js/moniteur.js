@@ -47,6 +47,7 @@ export class Moniteur {
       else if (/^d$/i.test(l)) this.ecrire(a.disquette ? `disquette « ${a.disquette.nom} » : ${a.disquette.mots.length} mots\n` : "pas de disquette dans le lecteur\n");
       else if ((m = l.match(/^l\s+(\d+)$/i))) {
         if (!a.disquette) this.ecrire("pas de disquette dans le lecteur\n");
+        else if (a.capaciteLecteur && a.disquette.mots.length > a.capaciteLecteur) this.ecrire(`disquette trop grande : ${a.disquette.mots.length} mots, ce lecteur en lit ${a.capaciteLecteur} au plus\n`);
         else { const d = Number(m[1]); a.disquette.mots.forEach((w, k) => { const c = a.wrap(d + k); a.cells[c] = typeof w === "object" && w !== null ? { ...w } : w; a.owner[c] = 1; }); this.ecrire(`${a.disquette.mots.length} mots recopiés en ${d}\n`); this.sur({ type: "charge", adresse: d, disquette: a.disquette.nom }); }
       } else if ((m = l.match(/^(\d+)\s*r$/i)) || (m = l.match(/^r\s+(\d+)$/i))) {
         const base = Number(m[1]); const p = a.lancerA(base, { name: `programme @${base}` });

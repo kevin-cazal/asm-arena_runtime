@@ -21,3 +21,22 @@
 .terminal-boutons button.icone-seule { width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; }
 #xterm { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 12px 12px; }
 #xterm .xterm { padding: 10px; border-radius: 6px; background: #000; box-shadow: 0 0 0 2px #1b1d26, 0 0 40px rgba(61,139,255,.18); }
+/* le HUD de la barre : crédits, vitesse, température */
+.hud { display: inline-flex; gap: 12px; align-items: center; font-family: var(--mono); font-size: .85rem; color: var(--muted); margin-left: 4px; }
+.hud-item { display: inline-flex; gap: 4px; align-items: center; } .hud b { color: #ffcd75; font-weight: 600; }
+#hud-temp.chaud, .brulant, #b-energie.brulant { color: #ffa300; } #hud-temp.brulant { color: #e14b4b; }
+/* la boutique */
+#panneau-boutique { font-size: .88rem; }
+.jauges { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--mono); color: var(--muted); margin-bottom: 8px; } .jauges b { color: var(--fg); }
+.boutique-note { color: var(--muted); font-size: .82rem; margin: 0 0 10px; }
+table.boutique { width: 100%; border-collapse: collapse; }
+table.boutique td, table.boutique th { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle; text-align: left; }
+table.boutique tr.type th { font: 500 .78rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 12px; border-top: 0; }
+table.boutique td:nth-child(2), table.boutique td:nth-child(3), table.boutique td:nth-child(4) { color: var(--muted); font-size: .8rem; }
+table.boutique button { padding: 3px 8px; font-size: .8rem; } table.boutique button[disabled] { opacity: .45; cursor: not-allowed; }
+table.boutique small { display: block; color: var(--muted); font-size: .72rem; }
+.etiquette { font: 500 .72rem var(--mono); padding: 2px 6px; border-radius: 999px; background: #2a2f45; color: var(--muted); } .etiquette.montee { background: #1d2e22; color: #a7f070; }
+/* la pluie de pièces à chaque prime */
+.piece-or { position: absolute; top: -24px; z-index: 6; color: #ffcd75; pointer-events: none; animation: tombe 1.6s ease-in forwards; }
+.piece-or .icone { width: 22px; height: 22px; }
+@keyframes tombe { to { transform: translateY(110vh) rotate(540deg); opacity: .2; } }

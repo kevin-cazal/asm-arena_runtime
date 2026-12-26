@@ -59,7 +59,7 @@ for (const f of fs.readdirSync(ICI).filter((x) => x.endsWith(".test.js")).sort()
       console.log(`✓ ${f.replace(".test.js", "")} · ${nom} (${Date.now() - t0} ms)`);
     } catch (e) {
       echecs++;
-      console.log(`✗ ${f.replace(".test.js", "")} · ${nom}\n    ${String(e.message || e).split("\n")[0]}`);
+      console.log(`✗ ${f.replace(".test.js", "")} · ${nom}\n    ${String(e.message || e).split("\n").slice(0, 14).join("\n    ")}`);
       try { await page.screenshot({ path: path.join(RACINE, "server", "data-e2e", `echec-${nom.replace(/\W+/g, "_")}.png`) }); } catch { /* rien */ }
     }
     await context.close();

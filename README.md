@@ -151,6 +151,23 @@ Wozmon, en décimal : `3000`, `3000.3010`, `3000: 5 7`, `3000: SET r1 #5 ; STP`,
 X · nombres, Y · majuscules, Y · compte. Le sujet : kevin-cazal/monter-le-pc_subject (copie de
 travail dans `alternatif/` de asm-territoire_subject). Tests : `tests/e2e/07-pc.test.js`.
 
+La boutique (Kevin, 26/12, page « PC Boutique et pièces », tout en A ; `pc/js/pieces.js`) :
+chaque pièce a trois paliers (processeur 300 / 1500 / 6000 cycles/s, mémoire 4096 / 8192 / 16384
+cases, lecteur 64 / 256 / 1024 mots, bloc 120 / 250 / 500 W, refroidissement radiateur / radiateur
+et ventilateur / watercooling, boîtier beige / noir / transparent RGB), avec son énergie, sa chaleur
+et son prix ; le palier 0 est la pièce de départ, bridée. Les crédits viennent des primes : un
+objectif atteint dans la machine paie une fois (allumée 50, moniteur 50, dépôt 100, lancement 150,
+disquette chargée 100, tuyau 200). L'onglet « La boutique » achète (la pièce arrive sur le plateau,
+machine éteinte, au plus une pièce en attente par type) et revend la moitié du prix (25 pour une
+pièce de départ) ce qui n'est pas monté. Monter une pièce à la place d'une autre renvoie l'ancienne
+au plateau ; le refroidissement se pose sur le processeur, sans détrompeur, et suit le processeur
+qu'on retire. Le BIOS fait le compte de l'énergie (« alimentation . 35 W / 120 W ok », sinon
+« alimentation insuffisante » et il s'arrête). La température (0 à 100) monte quand la chaleur du
+processeur × sa charge dépasse ce que le refroidissement absorbe : au-dessus de 70 la vitesse est
+divisée par 2, au-dessus de 90 par 4 (HUD dans la barre : crédits, cycles/s, degrés ; les
+ventilateurs 3D tournent avec la température). Tout est sauvé avec la machine (`pc.etat`).
+`params.steps[<étape>].credits` garantit les crédits d'une étape ouverte dans un navigateur neuf.
+
 ## Les tests
 
 - `node --test tests/*.test.js` : le moteur (assembleur, machine, bots, cartes, mode libre, sprites).
