@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monter le PC — prototype</title>
+<title>Monter le PC</title>
 <link rel="stylesheet" href="../css/style.css">
 <link rel="stylesheet" href="../css/juice.css">
+<link rel="stylesheet" href="../vendor/xterm/xterm.css">
 <link rel="stylesheet" href="pc.css">
 <script src="../vendor/dockview-core/dockview-core.min.js"></script>
+<script src="../vendor/xterm/xterm.js"></script>
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
 </head>
 <body>
@@ -15,17 +17,26 @@
   <span class="titre">Monter le PC</span>
   <button id="tourner" type="button">Tourner la pièce (R)</button>
   <button id="ejecter" type="button">Éjecter la disquette</button>
+  <button id="boitier" type="button" hidden>Retirer le boîtier</button>
   <button id="allumer" type="button" class="primaire">Allumer</button>
   <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, tourne-le, clique son support.</span>
 </header>
 <div id="dock"></div>
 <main id="contenus">
-  <section class="panneau grand" id="panneau-machine"><canvas id="scene3d"></canvas></section>
-  <section class="panneau arene grand" id="panneau-ecran">
-    <div id="ecran" class="ecran" aria-label="L'écran : clique dessus pour lui donner le clavier">
+  <section class="panneau grand" id="panneau-machine">
+    <canvas id="scene3d"></canvas>
+    <div id="infobulle" class="infobulle" hidden><b></b><span></span></div>
+    <div id="terminal" class="terminal" hidden>
+      <div class="terminal-boutons">
+        <button id="t-etabli" type="button">Voir l'établi</button>
+        <button id="t-reset" type="button">Redémarrer</button>
+        <button id="t-eteindre" type="button">Éteindre</button>
+      </div>
+      <div id="xterm"></div>
+    </div>
+    <div id="ecran" class="ecran-cache" aria-hidden="true">
       <canvas id="ecran-texte" width="320" height="200"></canvas>
-      <canvas id="ecran-tuiles" width="256" height="192" style="display:none"></canvas>
-      <div class="ecran-aide">Clique sur l'écran pour lui donner le clavier.</div>
+      <canvas id="ecran-tuiles" width="256" height="192"></canvas>
     </div>
   </section>
   <section class="panneau arene grand" id="panneau-memoire">
@@ -38,8 +49,9 @@
       <li data-etape="cpu">Poser le processeur : le point doré dans le coin du triangle.</li>
       <li data-etape="ram">Insérer la barrette : l'encoche en face de l'ergot.</li>
       <li data-etape="lecteur">Brancher le lecteur : l'ergot de la nappe dans le creux.</li>
+      <li data-etape="brancher">Brancher l'écran, le clavier et le bloc d'alimentation sur leurs ports.</li>
       <li data-etape="allume">Allumer. Sans disquette, le BIOS attend un système.</li>
-      <li data-etape="os">Insérer la disquette OS, rallumer : le moniteur répond.</li>
+      <li data-etape="os">Insérer la disquette OS, redémarrer : le moniteur répond.</li>
       <li data-etape="programme">Au moniteur : <code>3000: SET r0 #65 ; SYS putc ; STP</code> puis <code>3000R</code>.</li>
       <li data-etape="tuyau">Éjecter OS, insérer X, <code>L 3000</code> ; éjecter, insérer Y, <code>L 4000</code> ; <code>P 3000 4000</code>.</li>
     </ol>

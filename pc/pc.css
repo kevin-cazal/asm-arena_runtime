@@ -1,4 +1,6 @@
-#panneau-machine { padding: 0; background: #15171f; }
+/* La piste « Monter le PC » : la machine 3D, l'infobulle, le terminal qui remplace l'écran 3D
+   une fois la caméra posée dessus (Kevin, 26/12 : un seul écran). */
+#panneau-machine { padding: 0; background: #15171f; position: relative; overflow: hidden; }
 #scene3d { width: 100%; height: 100%; display: block; }
 .message-pc { margin-left: 12px; color: var(--muted); font-size: .92rem; max-width: 60ch; }
 .message-pc.alerte { color: #ffcd75; }
@@ -6,4 +8,16 @@
 #etapes li.fait { color: #a7f070; text-decoration: line-through; }
 #etapes li.courante { color: var(--fg); }
 .aide-moniteur { font: 12px var(--mono); color: var(--muted); background: #0f1117; padding: 8px; border-radius: 6px; }
-#panneau-ecran .ecran { max-width: 760px; }
+/* l'écran texte dessiné hors champ : il sert de texture au moniteur 3D */
+.ecran-cache { position: absolute; left: -9999px; top: 0; width: 320px; height: 200px; }
+/* l'infobulle : le nom de ce que le pointeur survole */
+.infobulle { position: absolute; z-index: 5; pointer-events: none; background: rgba(15, 17, 23, .92); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: .85rem; max-width: 30ch; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.infobulle b { display: block; color: var(--fg); } .infobulle span { color: var(--muted); font-size: .8rem; }
+/* le terminal : plein panneau, fondu à l'arrivée de la caméra sur l'écran */
+#terminal { position: absolute; inset: 0; z-index: 4; background: #05060a; display: flex; flex-direction: column; opacity: 0; transition: opacity .45s; }
+#terminal.visible { opacity: 1; }
+#terminal[hidden] { display: none; }
+.terminal-boutons { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 10px; }
+.terminal-boutons button.icone-seule { width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; }
+#xterm { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 12px 12px; }
+#xterm .xterm { padding: 10px; border-radius: 6px; background: #000; box-shadow: 0 0 0 2px #1b1d26, 0 0 40px rgba(61,139,255,.18); }

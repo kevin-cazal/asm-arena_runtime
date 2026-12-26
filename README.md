@@ -123,18 +123,33 @@ image et prend le clavier quand on clique dessus (cadre bleu). La page donne une
 Le curseur de vitesse va jusqu'à 20 000 cycles par seconde. Quand tous les programmes sont
 arrêtés, la boucle s'arrête (« Programme arrêté (STP) »).
 
-## La piste « Monter le PC » (17 décembre 2026)
+## La piste « Monter le PC » (17 et 26 décembre 2026)
 
 `pc/index.html` : un autre atelier sur la même machine (Kevin, 17/12 ; le choix entre les deux
-reste à faire). La machine en 3D (three.js vendu dans `vendor/three/`, `pc/js/machine3d.js`) :
-une carte mère, un plateau de pièces, des détrompeurs (le point du processeur, l'encoche de la
-barrette, l'ergot de la nappe) ; on clique une pièce, on la tourne (R), on clique son support ;
-mal tournée elle cogne et revient. Le moniteur 3D affiche l'écran texte du mode libre. Allumer
-lance le BIOS ; avec la disquette OS insérée, le moniteur (`pc/js/moniteur.js`, donné, façon
+reste à faire). La machine en 3D (three.js vendu dans `vendor/three/`, `pc/js/machine3d.js`,
+textures dessinées sur canvas dans `pc/js/textures.js`) : un bureau, la carte mère, un plateau
+de pièces à gauche, l'écran au fond, le clavier devant, cinq disquettes. Six pièces à poser, chacune
+avec son détrompeur : le processeur (le point dans le coin du triangle), la barrette (l'encoche en
+face de l'ergot), le lecteur et sa nappe (l'ergot dans le creux), la prise de l'écran (un trapèze),
+la prise du clavier (ronde, une encoche), le bloc d'alimentation (sa prise à clip sur le connecteur
+à loquet, la boîte dans la baie du fond). On clique une pièce (elle se soulève et brille), on la
+tourne (R, toujours un quart de tour dans le même sens), on clique son support ; mal tournée elle
+cogne et revient. Une infobulle nomme ce que le pointeur survole. Les câbles (écran, clavier,
+cordon mural) suivent leur prise. Quand tout est posé, le boîtier descend sur la machine (bouton
+rouge et fente du lecteur en façade ; « Retirer / Remettre le boîtier »). L'état (pièces posées,
+boîtier, disquette) est sauvé dans `localStorage` (`pc.etat`) ; `AsmPc.suivreEtape(step, params)`
+monte tout quand `params.steps[<étape>].monte` est vrai (la partie 2 du sujet).
+
+Allumer (le bouton rouge, ou « Allumer ») : la caméra plonge sur l'écran 3D pendant que le BIOS
+s'affiche, puis un terminal xterm.js (`vendor/xterm/`, 40 × 25 comme l'écran texte) prend tout le
+panneau : il reflète les cases 0 à 999 à chaque image et ses touches vont au moniteur ou à la
+machine. Trois boutons : « Voir l'établi » (la caméra revient, la machine tourne toujours ; cliquer
+l'écran 3D revient au terminal), « Redémarrer » (le BIOS repart, utile après avoir inséré la
+disquette OS), « Éteindre ». Avec la disquette OS, le moniteur (`pc/js/moniteur.js`, donné, façon
 Wozmon, en décimal : `3000`, `3000.3010`, `3000: 5 7`, `3000: SET r1 #5 ; STP`, `3000R`,
 `L 3000`, `P 3000 4000`, `D`, `C`, `?`). Les disquettes (`pc/js/disquettes.js`) : OS, X · texte,
-X · nombres, Y · majuscules, Y · compte. Le sujet : `alternatif/` dans asm-territoire_subject.
-Tests : `tests/e2e/07-pc.test.js`.
+X · nombres, Y · majuscules, Y · compte. Le sujet : kevin-cazal/monter-le-pc_subject (copie de
+travail dans `alternatif/` de asm-territoire_subject). Tests : `tests/e2e/07-pc.test.js`.
 
 ## Les tests
 
