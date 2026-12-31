@@ -179,6 +179,53 @@ ou d'une disquette : le scénario « à la souris » de `tests/e2e/07-pc.test.js
 machine en cliquant la scène et en tapant R, allume par le bouton rouge, insère la disquette au
 clic, et achète par les cartes de la boutique.
 
+L'immersion (Kevin, 31/12, page « PC Immersion », tout en A sauf la souris) :
+- De vrais modèles libres (`pc/modeles/*.glb`, crédits dans `pc/modeles/CREDITS.md` et le bouton
+  « Crédits » de la page) chargés par `pc/js/modeles.js` (GLTFLoader, cache, normalisation :
+  centré, posé en y = 0, mis à la taille demandée) : moniteur CRT, clavier, lecteur de disquette,
+  processeur, barrette, bureau, chaise, lampe, bibliothèque, fenêtre, tableau de liège, plante,
+  tasse, tournevis, boîte de disquettes, cartons. Les pièces à détrompeur restent dessinées ; le
+  processeur, la barrette et le lecteur prennent le modèle et gardent leurs repères (point, encoche,
+  nappe, plaque du palier). Les textures PBR (`pc/textures/`, ambientCG CC0) habillent le plateau du
+  bureau, les murs, le sol, le plateau des pièces et le tapis.
+- Une pièce : murs en plâtre, parquet, plafond, plinthes, la fenêtre à gauche (le soleil entre par
+  là), la bibliothèque au fond, le tableau de liège au-dessus de l'écran où les étapes sont des
+  post-it (barrés quand c'est fait, `machine.etapesMur`), la lampe de bureau (un projecteur qui
+  éclaire l'établi), un plafonnier.
+- Le rendu : ombres douces, bloom sur ce qui brille (`EffectComposer` + `UnrealBloomPass`,
+  réglages `pc.bloom`, `pc.bloomSeuil`), exposition ACES. La qualité : `pc.qualite` 0 auto (les
+  30 premières images ou 5 secondes mesurent les images par seconde ; sous 24, le bloom et les
+  ombres se coupent), 1 haute, 2 basse ; `?qualite=basse` dans l'adresse force la basse (les tests
+  de bout en bout, qui tournent sous un GL logiciel, l'utilisent).
+- `tests/e2e/08-pc-3d.test.js` (Kevin, 31/12 : « check for clipping or other 3d bug ») : la
+  géométrie de la scène. `machine.solides()` donne les boîtes englobantes monde de toutes les
+  pièces, disquettes, éléments du décor, du boîtier et des post-it ; le scénario vérifie qu'aucun
+  solide n'en traverse un autre (paires tolérées : une pièce dans son support, le refroidissement
+  sur le processeur, le bureau sous tout), que chaque chose repose sur le bureau, le plateau ou le
+  sol, que tout tient dans la pièce et que les modèles ont une taille plausible ; que chaque pièce
+  du plateau, dans ses quatre rotations, ne touche ni ses voisines ni le bord ; que la machine
+  montée tient dans son boîtier sans que celui-ci touche le clavier, l'écran, les disquettes ; que
+  chaque cible cliquable est sous le rayon depuis la vue de départ, la machine montée et la vue
+  carte mère ; et que les vues cadrent ce qu'elles doivent (`machine.cible` rend null hors du panneau).
+- L'écran : un shader de tube cathodique sur la dalle (`pc/js/crt.js`) : bombé (`pc.crtCourbure`),
+  lignes de balayage (`pc.crtLignes`), halo, vignettage, la ligne blanche qui s'ouvre à l'allumage.
+- Le guide (`pc.guide`) : pièce en main, son support porte un anneau qui respire et un fantôme de
+  la pièce dans sa rotation actuelle, vert si le détrompeur coïncide, rouge sinon ; R fait tourner
+  le fantôme.
+- La caméra : une intro (la caméra entre dans la pièce, une fois par session, `pc.intro`), trois
+  vues (établi, carte mère de dessus, écran), l'orbite bornée au-dessus du bureau, et quand on
+  prend une pièce la caméra glisse pour cadrer la pièce et son support.
+- Les sons (`pc/js/sons.js`, WebAudio synthétisé, `pc.sons`, bouton muet) : clic de prise en main,
+  claquement à l'enclenchement, toc au refus, bip du BIOS, ronron du ventilateur qui monte avec la
+  température, cliquetis du lecteur, tintement des primes, souffle du boîtier.
+- Le juice : la pièce bondit à la prise en main, s'écrase et reprend sa forme à l'enclenchement,
+  éclair doré sur le support, poussière (`pc.poussiere`), secousse de caméra au refus et à la chute
+  du boîtier (`pc.secousse`), rebond du boîtier, bouton qui s'enfonce, ventilateurs qui démarrent
+  en rampe, LED du lecteur qui clignote, compteur de crédits qui tourne, ondes de chaleur au-dessus
+  du processeur passé 70 degrés (`pc.chaleurOndes`), carte de la boutique qui s'envole vers la
+  scène puis carton qui tombe, s'ouvre et libère la pièce (`machine.livrer`), pièce du plateau qui
+  se soulève sous le pointeur.
+
 ## Les tests
 
 - `node --test tests/*.test.js` : le moteur (assembleur, machine, bots, cartes, mode libre, sprites).

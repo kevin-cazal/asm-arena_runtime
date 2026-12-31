@@ -18,8 +18,11 @@
   <button id="tourner" type="button">Tourner la pièce (R)</button>
   <button id="ejecter" type="button">Éjecter la disquette</button>
   <button id="boitier" type="button" hidden>Retirer le boîtier</button>
+  <span class="groupe-vues"><button id="vue-etabli" type="button">Vue : l'établi</button><button id="vue-carte" type="button">Vue : la carte mère</button><button id="vue-ecran" type="button">Vue : l'écran</button></span>
+  <button id="muet" type="button">Son</button>
   <button id="allumer" type="button" class="primaire">Allumer</button>
   <span class="hud" title="crédits · vitesse du processeur · température"><span class="hud-item"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a3 3 0 1 0 0 5"/></svg><b id="hud-credits">0</b></span><span class="hud-item" id="hud-vitesse">300 c/s</span><span class="hud-item" id="hud-temp">0 °</span></span>
+  <button id="credits-bouton" type="button" class="discret">Crédits</button>
   <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, tourne-le, clique son support.</span>
 </header>
 <div id="dock"></div>
@@ -78,6 +81,7 @@ P 3000 4000   un tuyau de 3000 vers 4000
 D · C · ?     disquette · effacer · aide</pre>
   </section>
 </main>
+<dialog id="credits" class="credits"><h2>Crédits</h2><p>Les modèles 3D viennent de poly.pizza ; les textures d'ambientcg.com (CC0). Moteur three.js, terminal xterm.js, panneaux dockview.</p><ul id="credits-liste"></ul><form method="dialog"><button type="submit">Fermer</button></form></dialog>
 <script type="module" src="js/pc.js"></script>
 </body>
 </html>

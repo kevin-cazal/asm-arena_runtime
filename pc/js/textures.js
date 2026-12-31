@@ -98,3 +98,11 @@ export function plaque(texte, accent = "#9aa5c1", sous = "") {
   if (sous) { g.font = "24px sans-serif"; g.fillText(sous, 128, 92); }
   return texture(c);
 }
+
+// Une matière PBR d'ambientCG (CC0, pc/textures/<Id>/Color, NormalGL, Roughness en 1K JPG) :
+// chargée en arrière-plan, répétée `repeat` fois ; les options passent au matériau.
+export function pbr(id, repeat = [1, 1], options = {}) {
+  const charge = new THREE.TextureLoader();
+  const carte = (nom, srgb) => { const t = charge.load(`${new URL("../textures/", import.meta.url).href}${id}/${nom}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return new THREE.MeshStandardMaterial({ map: carte("Color", true), normalMap: carte("NormalGL"), roughnessMap: carte("Roughness"), roughness: 1, metalness: 0, ...options });
+}

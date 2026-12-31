@@ -9,6 +9,8 @@ import { Arena, LIBRE } from "../../js/vm.js";
 import { Ecran } from "../../js/ecran.js";
 import { Spectacle } from "../../js/spectacle.js";
 import { Machine3D, TYPES, MONTAGE } from "./machine3d.js";
+import { Sons } from "./sons.js";
+import { CREDITS } from "./modeles.js";
 import { CATALOGUE, TYPES_PLATEAU, PRIMES, revente, palier, CHALEUR, facteurChaleur } from "./pieces.js";
 import { Moniteur } from "./moniteur.js";
 import { DISQUETTES } from "./disquettes.js";
@@ -16,13 +18,17 @@ import { R } from "../../js/reglages.js";
 import { toast } from "../../js/juice.js";
 import { iconifier, icone } from "../../js/icones.js";
 
+const sons = new Sons();
+
 const $ = (id) => document.getElementById(id);
 const CLE_ETAT = "pc.etat";
 let arena = null, allume = false, bloque = false, derniereImage = 0;
 // Le jeu : les crédits, les primes déjà touchées, les boîtiers possédés, la température.
 const jeu = { credits: 0, primes: [], boitiers: [0], temperature: 0 };
 const message = (t, alerte = false) => { $("message").textContent = t; $("message").classList.toggle("alerte", alerte); };
-const etapeFaite = (id) => { const li = document.querySelector(`#etapes [data-etape="${id}"]`); if (li) { li.classList.add("fait"); li.classList.remove("courante"); } const suivante = document.querySelector("#etapes li:not(.fait)"); document.querySelectorAll("#etapes li.courante").forEach((l) => l.classList.remove("courante")); if (suivante) suivante.classList.add("courante"); };
+const etapeFaite = (id) => { const li = document.querySelector(`#etapes [data-etape="${id}"]`); if (li) { li.classList.add("fait"); li.classList.remove("courante"); } const suivante = document.querySelector("#etapes li:not(.fait)"); document.querySelectorAll("#etapes li.courante").forEach((l) => l.classList.remove("courante")); if (suivante) suivante.classList.add("courante"); if (window.AsmPc) etapesAuMur(); };
+// Les étapes épinglées sur le tableau de liège de la scène.
+const etapesAuMur = () => machine.etapesMur([...document.querySelectorAll("#etapes li")].map((l) => ({ texte: l.textContent.replace(/\s+/g, " ").trim(), fait: l.classList.contains("fait") })));
 etapeFaite(null);
 
 // La disposition : la machine à gauche (grande), la mémoire et la boutique en onglets à droite, les étapes dessous.
@@ -42,7 +48,7 @@ window.AsmPcDisposition = api;
 const moniteur = new Moniteur(() => arena, (evt) => {
   if (evt.type === "depot") { etapeFaite("programme"); prime("depot"); }
   if (evt.type === "lancement") { etapeFaite("programme"); prime("lancement"); }
-  if (evt.type === "charge") prime("charge");
+  if (evt.type === "charge") { prime("charge"); machine.clignoterLecteur(); sons.lecteur(); }
   if (evt.type === "tuyau") { etapeFaite("tuyau"); prime("tuyau"); }
 });
 const touche = (code) => { if (!arena) return; if (!moniteur.touche(code)) arena.touche(code); };
@@ -97,9 +103,13 @@ const nomType = (t) => TYPES[t].nom || CATALOGUE[t].nom;
 const REUSSITE = { cpu: "Le processeur est en place : il exécutera une instruction par cycle. Pose le radiateur dessus.", refroidissement: "Le refroidissement est posé sur le processeur. Au tour de la barrette.", ram: "La mémoire est en place, vide à l'allumage. Au tour du lecteur.", lecteur: "Le lecteur est branché. Branche l'écran, le clavier et le bloc d'alimentation.", ecran: "L'écran est branché : la machine pourra afficher.", clavier: "Le clavier est branché : la machine pourra lire ce que tu tapes.", alim: "Le bloc d'alimentation est en place, son cordon est au mur." };
 function surMachine(evt) {
   if (evt.type === "survol") { const b = $("infobulle"); b.hidden = !evt.nom; if (evt.nom) { b.querySelector("b").textContent = evt.nom; b.querySelector("span").textContent = evt.detail || ""; placerInfobulle(); } }
+  if (evt.type === "selection") sons.clic();
+  if (evt.type === "choc") { if (evt.quoi === "boitier") sons.souffle(); else if (evt.quoi === "carton") sons.bruit(0.08, 500, 0.35, 1); else sons.enclenche(); }
+  if (evt.type === "modeles") { for (const t of ["cpu", "ram", "lecteur"]) CATALOGUE[t].paliers.forEach((_, k) => { delete machine.vignettes[`${t}:${k}`]; delete vignettes[`${t}:${k}`]; }); preparerVignettes(); etapesAuMur(); }
+  if (evt.type === "qualite") toast(`Machine lente (${Math.round(evt.ips)} images/s) : le bloom et les ombres sont coupés.`, "info", 4000);
   if (evt.type === "selection") message(evt.cle ? `${nomType(evt.piece)} en main. Tourne (R) jusqu'à ce que le détrompeur soit en face, puis clique ${TYPES[evt.piece].support.toLowerCase()}.` : `${nomType(evt.piece)} en main. Clique le processeur : il se pose dans n'importe quel sens.`);
   if (evt.type === "rotation") message(evt.cle ? `${nomType(evt.piece)} : ${evt.rotation === 0 ? "le détrompeur est en face, clique " + TYPES[evt.piece].support.toLowerCase() : "pas encore en face, tourne encore"}.` : `${nomType(evt.piece)} : pas de détrompeur, clique le processeur.`);
-  if (evt.type === "refus") { message(`Ça ne rentre pas : ${evt.raison}.`, true); toast(`Ça ne rentre pas : ${evt.raison}.`, "erreur", 2600); }
+  if (evt.type === "refus") { message(`Ça ne rentre pas : ${evt.raison}.`, true); toast(`Ça ne rentre pas : ${evt.raison}.`, "erreur", 2600); sons.refus(); }
   if (evt.type === "pose") {
     const e = machine.etat;
     if (TYPES[evt.piece].etape !== "brancher") etapeFaite(TYPES[evt.piece].etape);
@@ -111,9 +121,9 @@ function surMachine(evt) {
   }
   if (evt.type === "demontage") { sauver(); dessinerBoutique(); }
   if (evt.type === "boitier") { $("boitier").hidden = !machine.montee(); $("boitier").textContent = evt.pose ? "Retirer le boîtier" : "Remettre le boîtier"; iconifier($("boitier"), "boitier", $("boitier").textContent); sauver(); }
-  if (evt.type === "insertion") { message(`Disquette « ${evt.disquette} » insérée.`); if (arena) arena.inserer(DISQUETTES.find((d) => d.nom === evt.disquette)); sauver(); }
+  if (evt.type === "insertion") { message(`Disquette « ${evt.disquette} » insérée.`); if (arena) arena.inserer(DISQUETTES.find((d) => d.nom === evt.disquette)); sons.lecteur(); sauver(); }
   if (evt.type === "ejection") { message(`Disquette « ${evt.disquette} » éjectée.`); if (arena) arena.retirer(); sauver(); }
-  if (evt.type === "bouton") basculer();
+  if (evt.type === "bouton") { sons.bouton(); basculer(); }
   if (evt.type === "reset") { if (allume) redemarrer(); else basculer(); }
   if (evt.type === "ecran") { if (allume) machine.zoomerEcran().then(montrerTerminal); else message("L'écran est éteint : allume la machine (le bouton rouge).", true); }
 }
@@ -122,15 +132,19 @@ function surMachine(evt) {
 function prime(cle) {
   if (jeu.primes.includes(cle) || !PRIMES[cle]) return;
   jeu.primes.push(cle); jeu.credits += PRIMES[cle].credits;
-  toast(`+${PRIMES[cle].credits} crédits : ${PRIMES[cle].libelle}`, "succes", 3200); pluieDePieces();
+  toast(`+${PRIMES[cle].credits} crédits : ${PRIMES[cle].libelle}`, "succes", 3200); pluieDePieces(); sons.pieces();
   hud(); sauver(); dessinerBoutique();
 }
 function pluieDePieces() {
   const zone = $("panneau-machine");
   for (let i = 0; i < 14; i++) { const s = document.createElement("span"); s.className = "piece-or"; s.style.left = 10 + Math.random() * 80 + "%"; s.style.animationDelay = Math.random() * 0.5 + "s"; s.innerHTML = icone("credits"); zone.appendChild(s); setTimeout(() => s.remove(), 1900); }
 }
+let creditsAffiches = null;
 function hud() {
-  $("hud-credits").textContent = jeu.credits;
+  // le compteur de crédits tourne jusqu'au total au lieu de sauter
+  if (creditsAffiches === null) creditsAffiches = jeu.credits;
+  if (creditsAffiches !== jeu.credits) { const pas = Math.max(1, Math.ceil(Math.abs(jeu.credits - creditsAffiches) / 12)); creditsAffiches += Math.sign(jeu.credits - creditsAffiches) * pas; if (Math.abs(jeu.credits - creditsAffiches) < pas) creditsAffiches = jeu.credits; requestAnimationFrame(hud); }
+  $("hud-credits").textContent = creditsAffiches;
   $("hud-vitesse").textContent = `${Math.round(cyclesParSeconde())} c/s`;
   const t = Math.round(jeu.temperature); $("hud-temp").textContent = `${t} °`; $("hud-temp").className = t > 90 ? "brulant" : t > 70 ? "chaud" : "";
 }
@@ -149,8 +163,16 @@ function acheter(type, k) {
   const raison = peutAcheter(type, k); if (raison) { toast(`Pas d'achat : ${raison}.`, "erreur", 2600); return false; }
   jeu.credits -= palier(type, k).prix;
   if (type === "boitier") { jeu.boitiers.push(k); machine.appliquerBoitier(k); message(`${palier(type, k).nom} : la machine change de boîtier.`); }
-  else { machine.creerPiece(type, k, { anime: true }); message(`${palier(type, k).nom} arrive sur le plateau. Monte-la à la place de l'ancienne (éteins la machine d'abord).`); }
+  else { envolerCarte(type, k); setTimeout(() => { machine.livrer(type, k); dessinerBoutique(); }, 450); message(`${palier(type, k).nom} arrive sur le plateau. Monte-la à la place de l'ancienne (éteins la machine d'abord).`); }
   hud(); sauver(); dessinerBoutique(); return true;
+}
+// La carte achetée s'envole de la boutique vers la machine.
+function envolerCarte(type, k) {
+  const img = document.querySelector(`[data-carte="${type}:${k}"] img`), cible = $("panneau-machine"); if (!img || !cible) return;
+  const r = img.getBoundingClientRect(), c = cible.getBoundingClientRect(), vol = img.cloneNode(); vol.className = "carte-vol";
+  Object.assign(vol.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); document.body.appendChild(vol);
+  requestAnimationFrame(() => { vol.style.transform = `translate(${c.left + c.width * 0.25 - r.left}px, ${c.top + c.height * 0.5 - r.top}px) scale(0.2)`; vol.style.opacity = "0"; });
+  setTimeout(() => vol.remove(), 800);
 }
 function peutRevendre(type, k) {
   if (!estPossede(type, k)) return "pas possédée";
@@ -192,11 +214,13 @@ $("b-rayons").addEventListener("click", (e) => { const b = e.target.closest("but
 // Les vignettes des pièces : rendues une par image après le chargement, puis la boutique se redessine.
 const VIDE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='2'/%3E";
 const vignettes = {};
-(function preparerVignettes() {
-  const aFaire = []; for (const [type, c] of Object.entries(CATALOGUE)) c.paliers.forEach((_, k) => aFaire.push([type, k]));
+function preparerVignettes() {
+  const aFaire = []; for (const [type, c] of Object.entries(CATALOGUE)) c.paliers.forEach((_, k) => { if (!vignettes[`${type}:${k}`]) aFaire.push([type, k]); });
+  if (!aFaire.length) return;
   const une = () => { const [type, k] = aFaire.shift(); try { vignettes[`${type}:${k}`] = machine.vignette(type, k); } catch { vignettes[`${type}:${k}`] = VIDE; } if (aFaire.length) requestAnimationFrame(une); else dessinerBoutique(); };
   requestAnimationFrame(une);
-})();
+}
+preparerVignettes();
 
 // ─── L'état sauvé : la machine (pièces, boîtier, disquette) et le jeu ──────
 function sauver() { try { localStorage.setItem(CLE_ETAT, JSON.stringify({ machine: machine.exporter(), jeu })); } catch { /* rien */ } }
@@ -242,6 +266,7 @@ function demarrer() {
   if (energieOk) lignes.push(`alimentation . ${dem} W / ${disp} W ok`, `disquette .... ${e.disquette ? e.disquette : "aucune"}`, "", os ? "systeme charge." : "pas de systeme : insere la disquette OS", os ? "" : "puis redemarre.");
   else lignes.push(`alimentation insuffisante :`, `${dem} W demandes, ${disp} W disponibles.`, "eteins, change le bloc ou les pieces.");
   let i = 0; const a = arena;
+  sons.bip();
   const t = setInterval(() => {
     if (arena !== a) { clearInterval(t); return; }
     moniteur.ecrire(lignes[i] + "\n");
@@ -263,6 +288,13 @@ iconifier($("t-etabli"), "etabli", "Voir l'établi"); $("t-etabli").addEventList
 iconifier($("t-reset"), "reinitialiser", "Redémarrer"); $("t-reset").addEventListener("click", () => { redemarrer(); term.focus(); });   // le clavier reste au terminal
 iconifier($("t-eteindre"), "alimentation", "Éteindre"); $("t-eteindre").addEventListener("click", eteindre);
 document.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "r" && !e.target.closest("#terminal") && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") machine.tourner(); });
+iconifier($("vue-etabli"), "etabli", "Vue : l'établi"); $("vue-etabli").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir(); } else machine.vue("etabli"); });
+iconifier($("vue-carte"), "carte", "Vue : la carte mère"); $("vue-carte").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir().then(() => machine.vue("carte")); } else machine.vue("carte"); });
+iconifier($("vue-ecran"), "ecran", "Vue : l'écran"); $("vue-ecran").addEventListener("click", () => { if (allume) machine.zoomerEcran().then(montrerTerminal); else message("L'écran est éteint : allume la machine (le bouton rouge).", true); });
+const boutonMuet = () => iconifier($("muet"), sons.muet ? "sonCoupe" : "son", sons.muet ? "Son coupé" : "Son"); boutonMuet(); $("muet").addEventListener("click", () => { sons.basculerMuet(); boutonMuet(); });
+$("credits-liste").innerHTML = CREDITS.map(([, titre, auteur, lic, url]) => `<li><b>${titre}</b> par ${auteur}, ${lic}${lic.startsWith("CC-BY") ? ` (<a href="${url}" target="_blank" rel="noopener">poly.pizza</a>)` : ""}</li>`).join("");
+$("credits-bouton").addEventListener("click", () => $("credits").showModal());
+etapesAuMur();
 
 // La plateforme dit quelle étape est ouverte : à partir de la partie 2 la machine arrive montée ;
 // l'étape de la boutique garantit les crédits gagnés en partie 2.
@@ -291,9 +323,9 @@ let acc = 0, t0 = performance.now(), dernierHud = 0;
   }
   if (!(allume && arena && !bloque) && jeu.temperature > 0) jeu.temperature = Math.max(0, jeu.temperature - CHALEUR.vitesse * dt);
   machine.temperature = jeu.temperature;
-  if (t - dernierHud > 250) { dernierHud = t; hud(); if (!$("panneau-boutique").hidden) { $("b-temp").textContent = `${Math.round(jeu.temperature)} °`; } }
+  if (t - dernierHud > 250) { dernierHud = t; hud(); if (!$("panneau-boutique").hidden) { $("b-temp").textContent = `${Math.round(jeu.temperature)} °`; } sons.ventilateur(allume && !bloque ? 0.15 + jeu.temperature / 100 : 0); }
   t0 = t;
   if (!$("terminal").classList.contains("visible") || machine.vol || machine.anims.length) machine.rendre();   // sous le terminal, la 3D ne se redessine pas
   requestAnimationFrame(boucle);
 })(performance.now());
-window.AsmPc = { get arena() { return arena; }, get machine() { return machine; }, get moniteur() { return moniteur; }, get terminal() { return term; }, suivreEtape, get allume() { return allume; }, get bloque() { return bloque; }, jeu, acheter, revendre, spec, wattsDemandes, wattsDisponibles, cyclesParSeconde, redessinerBoutique: dessinerBoutique };   // pour les tests et l'adaptateur
+window.AsmPc = { get sons() { return sons; }, get arena() { return arena; }, get machine() { return machine; }, get moniteur() { return moniteur; }, get terminal() { return term; }, suivreEtape, get allume() { return allume; }, get bloque() { return bloque; }, jeu, acheter, revendre, spec, wattsDemandes, wattsDisponibles, cyclesParSeconde, redessinerBoutique: dessinerBoutique };   // pour les tests et l'adaptateur

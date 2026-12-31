@@ -53,3 +53,15 @@
 .piece-or { position: absolute; top: -24px; z-index: 6; color: #ffcd75; pointer-events: none; animation: tombe 1.6s ease-in forwards; }
 .piece-or .icone { width: 22px; height: 22px; }
 @keyframes tombe { to { transform: translateY(110vh) rotate(540deg); opacity: .2; } }
+/* les vues de la caméra, le son, les crédits */
+.groupe-vues { display: inline-flex; gap: 4px; }
+button.discret { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 8px; font-size: .82rem; }
+.credits { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; max-width: 60ch; font-size: .88rem; }
+.credits::backdrop { background: rgba(10, 12, 20, .7); }
+.credits ul { padding-left: 1.2em; color: var(--muted); } .credits li b { color: var(--fg); font-weight: 500; }
+.credits a { color: #7fb3ff; }
+/* la carte achetée s'envole vers la scène */
+.carte-vol { position: fixed; z-index: 60; pointer-events: none; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); transition: transform .7s cubic-bezier(.4,0,.2,1), opacity .7s; }
+/* le HUD qui pulse quand la machine chauffe */
+#hud-temp.chaud, #hud-temp.brulant { animation: pulse-chaud 1s infinite; }
+@keyframes pulse-chaud { 50% { opacity: .55; } }

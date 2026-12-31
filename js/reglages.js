@@ -15,6 +15,8 @@ export const DEFAUTS = {
   sons: { gain: 1, tempoMin: 110, tempoMax: 160 },
   moteur: { cycles: 2000, respawnDelay: 20, maxProcs: 4, memsetMax: 32, diviseurTaille: 4, quartDistance: 4,
             randomCycles: 4, forkCycles: 20, memsetParCycle: 2, spriteMaxLignes: 24, imagesParSeconde: 30 },
+  // la piste « Monter le PC » (Kevin, 31/12 : vrais modèles, pièce, bloom, sons, guide, juice)
+  pc: { qualite: 0, bloom: 0.55, bloomSeuil: 0.85, ombres: 1, lampe: 1.6, soleil: 1.4, intro: 1, guide: 1, sons: 1, secousse: 1, poussiere: 1, chaleurOndes: 1, crtCourbure: 0.08, crtLignes: 0.16 },
 };
 
 // Ce que le panneau montre : groupe, clé, libellé, bornes. Une note dit quand ça s'applique.
@@ -59,6 +61,20 @@ export const DEFINITIONS = [
   ["ralenti", "finCycles", "Fin de match : ralenti sur les derniers cycles", 0, 500, 5],
   ["ralenti", "finFacteur", "Fin de match : ralenti", 0.02, 1, 0.01],
   ["sons", "gain", "Volume des sons (×)", 0, 3, 0.05],
+  ["pc", "qualite", "PC : qualité (0 auto, 1 haute, 2 basse)", 0, 2, 1],
+  ["pc", "bloom", "PC : bloom (force)", 0, 2, 0.05],
+  ["pc", "bloomSeuil", "PC : bloom (seuil de luminosité)", 0, 1, 0.01],
+  ["pc", "ombres", "PC : ombres (0 non, 1 oui)", 0, 1, 1],
+  ["pc", "lampe", "PC : lampe de bureau (intensité)", 0, 5, 0.1],
+  ["pc", "soleil", "PC : soleil par la fenêtre (intensité)", 0, 5, 0.1],
+  ["pc", "intro", "PC : intro caméra au chargement (0 non, 1 oui)", 0, 1, 1],
+  ["pc", "guide", "PC : guide (0 rien, 1 fantôme et cible)", 0, 1, 1],
+  ["pc", "sons", "PC : sons (0 non, 1 oui)", 0, 1, 1],
+  ["pc", "secousse", "PC : secousses de caméra (×)", 0, 3, 0.1],
+  ["pc", "poussiere", "PC : poussière et éclats (×)", 0, 3, 0.1],
+  ["pc", "chaleurOndes", "PC : ondes de chaleur (0 non, 1 oui)", 0, 1, 1],
+  ["pc", "crtCourbure", "PC : écran CRT, courbure", 0, 0.4, 0.01],
+  ["pc", "crtLignes", "PC : écran CRT, lignes de balayage", 0, 0.6, 0.01],
   ["sons", "tempoMin", "Musique : tempo au début", 40, 240, 1],
   ["sons", "tempoMax", "Musique : tempo à la fin", 40, 300, 1],
   ["moteur", "cycles", "Cycles par match (prochain Réinitialiser)", 10, 100000, 10],
