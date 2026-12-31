@@ -1,1 +1,1 @@
-three 0.170.0, build/three.module.js + examples/jsm/controls/OrbitControls.js, MIT. Source : npm three.
+three 0.170.0, build/three.module.js + examples/jsm/controls/OrbitControls.js, loaders/GLTFLoader.js et RGBELoader.js, utils/BufferGeometryUtils.js, postprocessing (EffectComposer, RenderPass, ShaderPass, MaskPass, Pass, UnrealBloomPass, OutputPass) et leurs shaders, MIT. Source : npm three.
