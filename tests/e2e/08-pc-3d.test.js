@@ -53,9 +53,9 @@ export const tests = {
       assert.ok(ecart < 0.12 || (s.type === "piece" && Math.abs(bas - DESSUS) < 0.12), `${s.nom} flotte ou s'enfonce : bas à ${bas.toFixed(2)}, attendu ${attendu.toFixed(2)}`);
     }
     // tout est dans la pièce
-    for (const s of liste) { assert.ok(s.b.min[0] > -16.2 && s.b.max[0] < 16.2 && s.b.min[2] > -12.2 && s.b.max[2] < 20.2 && s.b.min[1] > SOL - 0.2 && s.b.max[1] < 12.2, `${s.nom} sort de la pièce : ${JSON.stringify(s.b)}`); }
+    for (const s of liste) { assert.ok(s.b.min[0] > -26.3 && s.b.max[0] < 26.3 && s.b.min[2] > -22.3 && s.b.max[2] < 30.3 && s.b.min[1] > SOL - 0.2 && s.b.max[1] < 35.2, `${s.nom} sort de la pièce : ${JSON.stringify(s.b)}`); }
     // des tailles plausibles (un modèle mal mis à l'échelle est minuscule ou géant)
-    for (const s of liste.filter((x) => x.type === "decor")) { const t = taille(s.b); assert.ok(Math.max(...t) > 0.4 && Math.max(...t) < 30, `${s.nom} a une taille étrange : ${t.map((v) => v.toFixed(2))}`); }
+    for (const s of liste.filter((x) => x.type === "decor")) { const t = taille(s.b); assert.ok(Math.max(...t) > 0.4 && Math.max(...t) < 40, `${s.nom} a une taille étrange : ${t.map((v) => v.toFixed(2))}`); }
     assert.deepEqual((await page.evaluate(() => Object.keys(window.AsmPc.machine.modeles))).sort(), ["carton", "cpu", "lecteur", "ram"]);
   },
   "3D · le plateau : chaque pièce, dans ses quatre rotations, ne touche ni ses voisines ni le bord du plateau": async ({ page, base }) => {
@@ -65,7 +65,7 @@ export const tests = {
       await page.evaluate(([id, r]) => { const p = window.AsmPc.machine.pieces[id]; p.groupe.rotation.y = r * Math.PI / 2; p.groupe.updateMatrixWorld(true); }, [id, r]);
       const liste = (await solides(page)).filter((s) => s.type === "piece");
       const moi = liste.find((s) => s.nom === id);
-      assert.ok(moi.b.min[0] > -7.3 && moi.b.max[0] < -3.5 && moi.b.min[2] > -5.65 && moi.b.max[2] < 7.05, `${id} tourné ${r} dépasse du plateau : x ${moi.b.min[0].toFixed(2)}..${moi.b.max[0].toFixed(2)}, z ${moi.b.min[2].toFixed(2)}..${moi.b.max[2].toFixed(2)}`);
+      assert.ok(moi.b.min[0] > -7.3 && moi.b.max[0] < -3.5 && moi.b.min[2] > -5.75 && moi.b.max[2] < 7.75, `${id} tourné ${r} dépasse du plateau : x ${moi.b.min[0].toFixed(2)}..${moi.b.max[0].toFixed(2)}, z ${moi.b.min[2].toFixed(2)}..${moi.b.max[2].toFixed(2)}`);
       const chocs = collisions(liste).filter((c) => c.includes(id));
       assert.deepEqual(chocs, [], `${id} tourné ${r} touche une voisine`);
     }
@@ -111,5 +111,30 @@ export const tests = {
     await page.evaluate(() => { window.AsmPc.machine.vue("etabli"); }); await page.waitForFunction(() => !window.AsmPc.machine.occupee(), null, { timeout: 15000 });
     await page.evaluate(() => window.AsmPc.machine.zoomerEcran(300)); await page.waitForFunction(() => !window.AsmPc.machine.occupee(), null, { timeout: 15000 });
     const dalle = await dansLeChamp(["dalle"]); assert.ok(Math.abs(dalle.dalle[0]) < 0.1 && Math.abs(dalle.dalle[1]) < 0.1, `la dalle n'est pas centrée : ${JSON.stringify(dalle)}`);
+  },
+
+  "3D · proportions : une unité = 5 cm ; chaque objet a la taille d'un vrai (±35 %), et les rapports entre eux tiennent (clavier et boîtier, disquette et fente, bureau et chaise, écran et boîtier)": async ({ page, base }) => {
+    await ouvrir(page, base);
+    const liste = await solides(page), dim = (nom) => { const s = liste.find((x) => x.nom === nom); assert.ok(s, `${nom} absent`); return taille(s.b); }, maxi = (nom) => Math.max(...dim(nom));
+    // la taille réelle en cm ÷ 5 = la taille attendue en unités
+    const ATTENDU = { "decor:moniteur": [38, "un tube 14 pouces, 38 cm"], "decor:clavier": [43, "un clavier compact, 43 cm"], "decor:bureau": [160, "un bureau de 160 cm"], "decor:chaise": [110, "une chaise de bureau, 110 cm"], "decor:lampe": [45, "une lampe de bureau, 45 cm"], "decor:etagere": [180, "une bibliothèque, 180 cm"], "decor:fenetre": [150, "une fenêtre, 150 cm"], "decor:tableau": [90, "un tableau de liège, 90 cm"], "decor:plante": [50, "une plante en pot, 50 cm"], "decor:tasse": [10, "une tasse, 10 cm"], "decor:tournevis": [20, "un tournevis, 20 cm"], "decor:carton": [40, "un carton de 40 cm"], "decor:boite-disquettes": [17, "une boîte de disquettes, 17 cm"], "disquette:OS": [9.4, "une disquette 3,5 pouces, 9,4 cm"], "ram:0": [13.3, "une barrette, 13,3 cm"], "lecteur:0": [17, "un lecteur 3,5 pouces de 15 cm et sa nappe"], "alim:0": [17, "un bloc SFX de 12,5 cm et sa prise"] };
+    const ecarts = [];
+    for (const [nom, [cm, quoi]] of Object.entries(ATTENDU)) { const u = cm / 5, mesure = maxi(nom), r = mesure / u; if (r < 0.65 || r > 1.35) ecarts.push(`${nom} : ${mesure.toFixed(2)} u (${(mesure * 5).toFixed(0)} cm) pour ${quoi} → ×${r.toFixed(2)}`); }
+    assert.deepEqual(ecarts, [], "des objets n'ont pas la taille d'un vrai");
+    // le processeur reste lisible : plus gros qu'un vrai (4 cm), mais pas plus qu'une fois et demie
+    const cpu = maxi("cpu:0"); assert.ok(cpu >= 0.8 && cpu <= 1.3, `processeur ${cpu.toFixed(2)} u : attendu entre 0,8 et 1,3`);
+    // les rapports entre objets
+    await page.evaluate(() => { window.AsmPc.machine.monterTout(); }); await page.waitForTimeout(300);
+    const monte = await solides(page), boitier = taille(monte.find((s) => s.type === "boitier").b);
+    const clavier = dim("decor:clavier"), ecran = dim("decor:moniteur"), disquette = dim("disquette:OS");
+    assert.ok(clavier[0] / boitier[0] > 0.7 && clavier[0] / boitier[0] < 1.2, `clavier ${clavier[0].toFixed(1)} u pour un boîtier de ${boitier[0].toFixed(1)} u : un clavier fait à peu près la largeur d'un boîtier de bureau`);
+    assert.ok(ecran[0] / boitier[0] > 0.55 && ecran[0] / boitier[0] < 1.0, `écran ${ecran[0].toFixed(1)} u pour un boîtier de ${boitier[0].toFixed(1)} u : un 14 pouces est moins large que le boîtier`);
+    const fente = await page.evaluate(() => { const b = window.AsmPc.machine.boitier.children.find((o) => o.geometry && o.geometry.parameters && o.geometry.parameters.height === 0.14); return b ? b.geometry.parameters.width : null; });
+    assert.ok(fente && disquette[0] < fente && disquette[0] > fente * 0.8, `disquette ${disquette[0].toFixed(2)} u pour une fente de ${fente} u : elle doit entrer, de peu`);
+    const SOL = await page.evaluate(() => window.AsmPc.machine.decor.find((d) => d.userData.nom === "bureau").position.y), hauteurBureau = -0.3 - SOL;
+    assert.ok(hauteurBureau > 13 && hauteurBureau < 17, `bureau haut de ${(hauteurBureau * 5).toFixed(0)} cm : attendu entre 65 et 85`);
+    const chaise = dim("decor:chaise"); assert.ok(chaise[1] / hauteurBureau > 1.2 && chaise[1] / hauteurBureau < 1.8, `chaise ${chaise[1].toFixed(1)} u pour un bureau de ${hauteurBureau.toFixed(1)} u : le dossier dépasse le plateau`);
+    assert.ok(maxi("cpu:0") < maxi("ram:0") / 2, "le processeur est plus petit que la moitié d'une barrette");
+    assert.ok(dim("decor:tasse")[1] > disquette[1] * 10, "une tasse est bien plus haute qu'une disquette à plat");
   },
 };

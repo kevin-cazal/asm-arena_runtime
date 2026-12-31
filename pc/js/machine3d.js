@@ -47,21 +47,24 @@ function ventilateur(r) {
 export const TYPES = {
   cpu: { support: "Support du processeur", supportDetail: "le triangle doré dans un coin", cible: V(-1.6, 0.19, -0.9), attente: V(-5.4, -0.26, -4.7), rotation: 2, cle: true, raison: "le point doré du processeur n'est pas dans le coin du triangle", etape: "cpu" },
   refroidissement: { support: "Le processeur", supportDetail: "le refroidissement se pose dessus", cible: V(-1.6, 0.37, -0.9), attente: V(-5.4, -0.26, -3.1), rotation: 1, cle: false, raison: "", etape: "radiateur" },
-  ram: { support: "Fente de la barrette", supportDetail: "l'ergot doré décalé", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -0.9), rotation: 1, cle: true, raison: "l'encoche de la barrette n'est pas en face de l'ergot", etape: "ram" },
-  lecteur: { support: "Connecteur de la nappe", supportDetail: "le creux doré d'un côté", cible: V(2.4, 0.17, 1.9), attente: V(-5.4, -0.26, 1.9), rotation: 2, cle: true, raison: "l'ergot de la nappe n'est pas en face du creux", etape: "lecteur" },
+  ram: { support: "Fente de la barrette", supportDetail: "l'ergot doré décalé", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -1.0), rotation: 1, cle: true, raison: "l'encoche de la barrette n'est pas en face de l'ergot", etape: "ram" },
+  lecteur: { support: "Connecteur de la nappe", supportDetail: "le creux doré d'un côté", cible: V(2.4, 0.17, 1.3), attente: V(-5.4, -0.26, 2.1), rotation: 2, cle: true, raison: "l'ergot de la nappe n'est pas en face du creux", etape: "lecteur" },
   ecran: { nom: "Prise de l'écran", detail: "la sortie : ce que la machine affiche", support: "Port de l'écran", supportDetail: "un trapèze : le grand côté vers l'arrière", cible: V(0.2, 0.2, -2.0), attente: V(0.4, -0.22, -3.6), rotation: 2, cle: true, raison: "la prise de l'écran est à l'envers : le grand côté du trapèze va vers l'arrière", etape: "brancher" },
   clavier: { nom: "Prise du clavier", detail: "l'entrée : ce que tu tapes", support: "Port du clavier", supportDetail: "l'ergot doré", cible: V(-2.6, 0.2, -2.0), attente: V(-2.8, -0.22, -3.6), rotation: 1, cle: true, raison: "l'encoche de la prise du clavier n'est pas en face de l'ergot", etape: "brancher" },
-  alim: { support: "Connecteur d'alimentation", supportDetail: "le loquet doré d'un côté", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.0), rotation: 2, cle: true, raison: "le clip de la prise d'alimentation n'est pas du côté du loquet", etape: "brancher" },
+  alim: { support: "Connecteur d'alimentation", supportDetail: "le loquet doré d'un côté", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.5), rotation: 2, cle: true, raison: "le clip de la prise d'alimentation n'est pas du côté du loquet", etape: "brancher" },
 };
 // Ce qu'il faut pour que la machine soit montée.
 export const MONTAGE = ["cpu", "refroidissement", "ram", "lecteur", "ecran", "clavier", "alim"];
 const PLATEAU = ["cpu", "refroidissement", "ram", "lecteur", "alim"];
 const DETAILS = { cpu: (p) => `exécute ${p.cycles} instructions par seconde`, ram: (p) => `${p.cases} cases, vides à l'allumage`, lecteur: (p) => `lit des disquettes de ${p.mots} mots au plus`, alim: (p) => `fournit ${p.fournit} W à la carte mère`, refroidissement: (p) => `absorbe la chaleur ${p.absorbe}` };
-const VUE = { position: V(1.0, 12.2, 15.2), cible: V(-1.0, 0.0, -0.5) };
+const VUE = { position: V(2.8, 15.0, 19.0), cible: V(0.8, 0.0, 0.6) };
 const ECRAN = { centre: V(-0.6, 2.75, -5.17), largeur: 3.9, hauteur: 2.9 };
 // Les vues de la caméra : l'établi (le départ), la carte mère de dessus, l'écran de près.
 const VUES = { carte: { position: V(0.8, 9.4, 4.2), cible: V(1.0, 0, -0.2) } };
-const SALLE = { sol: -9.4, murFond: -12, murGauche: -16, murDroit: 16, murDevant: 20, plafond: 12 };
+// L'échelle de la scène : une unité = 5 cm (la carte mère fait 6 × 5 unités, 30 × 25 cm). Le bureau
+// fait 75 cm de haut (15 unités sous le plateau), la pièce 2,5 m sous plafond.
+export const UNITE_CM = 5;
+const SALLE = { sol: -0.34 - 15, murFond: -22, murGauche: -26, murDroit: 26, murDevant: 30, plafond: -0.34 - 15 + 50 };
 
 export class Machine3D {
   // canvas : où dessiner ; textureCanvas : le canvas de l'écran texte ; sur(evt) : ce qui se passe
@@ -74,10 +77,10 @@ export class Machine3D {
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100); this.camera.position.copy(VUE.position);
     this.controls = new OrbitControls(this.camera, canvas); this.controls.target.copy(VUE.cible); this.controls.enableDamping = true; this.controls.maxPolarAngle = 1.45; this.controls.minDistance = 4; this.controls.maxDistance = 22;
     this.scene.add(new THREE.HemisphereLight("#dfe6ff", "#4a3e36", 1.0));
-    const plafonnier = new THREE.PointLight("#fff6e8", 60, 40, 1.6); plafonnier.position.set(1, 9.5, 3); this.scene.add(plafonnier);
+    const plafonnier = new THREE.PointLight("#fff6e8", 400, 90, 1.6); plafonnier.position.set(1, 28, 3); this.scene.add(plafonnier);
     // le soleil entre par la fenêtre, à gauche
-    const soleil = new THREE.DirectionalLight("#fff1dc", R.pc.soleil); soleil.position.set(-13, 10, -3); soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048);
-    Object.assign(soleil.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 }); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.02; soleil.shadow.camera.updateProjectionMatrix(); this.scene.add(soleil); this.soleil = soleil;
+    const soleil = new THREE.DirectionalLight("#fff1dc", R.pc.soleil); soleil.position.set(-22, 20, -6); soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048);
+    Object.assign(soleil.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70 }); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.02; soleil.shadow.camera.updateProjectionMatrix(); this.scene.add(soleil); this.soleil = soleil;
     const contre = new THREE.DirectionalLight("#9ab0ff", 0.35); contre.position.set(8, 5, 6); this.scene.add(contre);
     // le rendu : la passe de rendu, le bloom (seulement ce qui brille), la sortie
     this.composer = new EffectComposer(this.renderer); this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -97,7 +100,7 @@ export class Machine3D {
     this.appliquerQualite(demandee === "basse" || (!demandee && R.pc.qualite === 2) ? "basse" : "haute");
     this.pret = this.habiller().catch((e) => { console.warn("modèles 3D :", e); });
     // l'intro : la caméra entre dans la pièce et se pose sur l'établi (une fois par session)
-    if (R.pc.intro && !sessionStorage.getItem("pc.intro")) { sessionStorage.setItem("pc.intro", "1"); this.camera.position.set(11, 3.5, 24); this.controls.target.set(-2, 1, 2); this.camera.lookAt(this.controls.target); this.controls.enabled = false; this.introVol = this.voler(VUE.position, VUE.cible, 2400).then(() => { this.controls.enabled = true; this.introVol = null; }); }
+    if (R.pc.intro && !sessionStorage.getItem("pc.intro")) { sessionStorage.setItem("pc.intro", "1"); this.camera.position.set(16, 6, 28); this.controls.target.set(-2, 1, 2); this.camera.lookAt(this.controls.target); this.controls.enabled = false; this.introVol = this.voler(VUE.position, VUE.cible, 2400).then(() => { this.controls.enabled = true; this.introVol = null; }); }
     canvas.addEventListener("pointerdown", (e) => { this.depart = [e.clientX, e.clientY]; });
     canvas.addEventListener("pointerup", (e) => { if (this.depart && Math.hypot(e.clientX - this.depart[0], e.clientY - this.depart[1]) < 6) this.clic(e); this.depart = null; });
     canvas.addEventListener("pointermove", (e) => { this.dernierPointeur = e; });
@@ -128,8 +131,8 @@ export class Machine3D {
     const fente = boite(0.22, 0.14, 3.0, C.noir); fente.position.set(1.1, 0.13, 0.1); s.add(fente);
     const ergot = boite(0.26, 0.1, 0.12, C.or); ergot.position.set(1.1, 0.2, 0.1 - 0.6); s.add(ergot);
     // le connecteur de la nappe : une rangée de broches, un creux d'un côté
-    const conn = boite(0.3, 0.16, 1.1, C.noir); conn.position.set(2.4, 0.14, 1.9); s.add(conn);
-    const creux = boite(0.12, 0.17, 0.22, C.or); creux.position.set(2.4, 0.14, 1.9 + 0.6); s.add(creux);
+    const conn = boite(0.3, 0.16, 1.1, C.noir); conn.position.set(2.4, 0.14, 1.3); s.add(conn);
+    const creux = boite(0.12, 0.17, 0.22, C.or); creux.position.set(2.4, 0.14, 1.3 + 0.6); s.add(creux);
     // les ports du fond : l'écran (un trapèze), le clavier (rond, un ergot), l'alimentation (un loquet)
     // le port VGA : la coque métal, la fenêtre bleue en trapèze, 15 trous en trois rangées, deux colonnettes à vis
     const portEcran = new THREE.Group(); const coqueV = new THREE.Mesh(trapeze(1.0, 0.8, 0.46, 0.1), mat("#b8bcc8", { metalness: 0.6, roughness: 0.35 })); coqueV.castShadow = true; portEcran.add(coqueV);
@@ -149,8 +152,8 @@ export class Machine3D {
     const loquet = boite(0.3, 0.2, 0.08, C.or); loquet.position.set(0, 0.03, 0.27); portAlim.add(loquet);
     portAlim.position.set(2.1, 0.13, -2.0); s.add(portAlim);
     // la baie du lecteur, à droite de la carte : un fond et deux rails ; la baie du bloc, au fond
-    const baie = new THREE.Group(); const fond = boite(2.0, 0.08, 2.2, C.plastique); fond.position.y = -0.24; const railG = boite(0.08, 0.6, 2.2, C.plastique); railG.position.set(-0.96, 0.02, 0); const railD = railG.clone(); railD.position.x = 0.96; baie.add(fond, railG, railD); baie.position.set(4.0, 0, 1.9); s.add(baie);
-    const baieAlim = new THREE.Group(); const fondA = boite(1.7, 0.08, 1.7, C.plastique); fondA.position.y = -0.24; const railA = boite(0.08, 0.7, 1.7, C.plastique); railA.position.set(-0.81, 0.07, 0); const railB = railA.clone(); railB.position.x = 0.81; baieAlim.add(fondA, railA, railB); baieAlim.position.set(4.3, 0, -2.0); s.add(baieAlim);
+    const baie = new THREE.Group(); const fond = boite(2.6, 0.08, 3.1, C.plastique); fond.position.y = -0.24; const railG = boite(0.08, 0.6, 3.1, C.plastique); railG.position.set(-1.26, 0.02, 0); const railD = railG.clone(); railD.position.x = 1.26; baie.add(fond, railG, railD); baie.position.set(4.1, 0, 1.3); s.add(baie);
+    const baieAlim = new THREE.Group(); const fondA = boite(2.2, 0.08, 2.6, C.plastique); fondA.position.y = -0.24; const railA = boite(0.08, 0.8, 2.6, C.plastique); railA.position.set(-1.06, 0.12, 0); const railB = railA.clone(); railB.position.x = 1.06; baieAlim.add(fondA, railA, railB); baieAlim.position.set(4.15, 0, -1.65); s.add(baieAlim);
     // les boutons de la carte : allumer (rouge) et redémarrer (petit)
     this.bouton = cylindre(0.2, 0.18, C.alerte); this.bouton.position.set(-2.5, 0.15, 2.0); this.bouton.userData = { role: "bouton", nom: "Bouton d'allumage", detail: "allume, ou éteint" }; s.add(this.bouton); this.cliquables.push(this.bouton);
     const reset = cylindre(0.11, 0.14, "#9aa5c1"); reset.position.set(-1.95, 0.13, 2.0); reset.userData = { role: "reset", nom: "Bouton de redémarrage", detail: "la machine repart du BIOS" }; s.add(reset); this.cliquables.push(reset);
@@ -172,8 +175,8 @@ export class Machine3D {
     const espace = boite(2.2, 0.1, 0.24, mat("#ffffff", { map: touche, roughness: 0.5 })); espace.position.set(0.1, 0.16, 0.46); clavier.add(espace);
     clavier.position.set(0.3, -0.19, 4.6); clavier.traverse((o) => { o.userData = { role: "clavier", nom: "Le clavier", detail: "ce que tu tapes va dans la mémoire, case 1792" }; }); s.add(clavier); this.cliquables.push(clavier); this.clavierProvisoire = clavier;
     // le plateau des pièces, à gauche
-    const plateau = boite(3.7, 0.08, 12.6, TEX.pbr("Concrete034", [1, 3], { color: "#5a5e6c" })); plateau.position.set(-5.4, -0.3, 0.7); plateau.userData.nom = "plateau"; s.add(plateau); this.plateau = plateau;
-    const bordure = boite(3.8, 0.12, 12.7, TEX.pbr("Metal012", [1, 3])); bordure.position.set(-5.4, -0.34, 0.7); s.add(bordure);
+    const plateau = boite(3.7, 0.08, 13.4, TEX.pbr("Concrete034", [1, 3], { color: "#5a5e6c" })); plateau.position.set(-5.4, -0.3, 1.0); plateau.userData.nom = "plateau"; s.add(plateau); this.plateau = plateau;
+    const bordure = boite(3.8, 0.12, 13.5, TEX.pbr("Metal012", [1, 3])); bordure.position.set(-5.4, -0.34, 1.0); s.add(bordure);
     // les supports, pour le clic et l'infobulle
     this.supports = { cpu: [socket], ram: [fente, ergot], lecteur: [conn, creux, baie], ecran: [portEcran], clavier: [portClavier], alim: [portAlim, baieAlim] };
     for (const [type, meshes] of Object.entries(this.supports)) for (const m of meshes) { m.traverse((o) => { o.userData = { role: "support", piece: type, nom: TYPES[type].support, detail: TYPES[type].supportDetail }; }); this.cliquables.push(m); }
@@ -182,8 +185,8 @@ export class Machine3D {
     // les câbles : de l'appareil à sa prise, recalculés quand la prise bouge
     this.cables = {
       ecran: this.cable("#3d4660", [V(ECRAN.centre.x, 0.9, ECRAN.centre.z - 0.4), V(ECRAN.centre.x + 0.3, -0.22, ECRAN.centre.z + 0.5)], "ecran", V(0, 0, -0.3)),
-      clavier: this.cable("#3d4660", [V(-1.7, -0.15, 3.9), V(-3.4, -0.24, 3.2), V(-3.42, -0.24, -2.6), V(-3.3, -0.22, -3.7)], "clavier", V(-0.3, 0, 0)),
-      alim: this.cable("#15171f", [V(7.5, -0.24, -8.5), V(6.0, -0.24, -5.0)], "alim", V(2.2, 0.4, -0.7)),
+      clavier: this.cable("#3d4660", [V(-2.9, -0.15, 4.4), V(-3.48, -0.24, 3.3), V(-3.48, -0.24, -2.8), V(-3.3, -0.22, -3.7)], "clavier", V(-0.3, 0, 0)),
+      alim: this.cable("#15171f", [V(9.5, -0.24, -11.5), V(6.5, -0.24, -6.0)], "alim", V(2.05, 0.4, -0.7)),
     };
     this.disquettes = {};
     this.boitier = this.construireBoitier(); this.boitier.visible = false; s.add(this.boitier);
@@ -210,27 +213,27 @@ export class Machine3D {
   }
   lecteur(k) {
     const g = new THREE.Group(); const m = this.instance("lecteur");
-    if (m) { m.position.set(1.6, 0, 0); g.add(m); }
+    if (m) { m.position.set(1.7, 0, 0); g.add(m); }
     else { const l = boite(1.7, 0.45, 1.1, C.lecteur); l.position.set(1.6, 0.22, 0); const face = boite(1.7, 0.47, 0.06, k === 0 ? "#e8e6e0" : k === 1 ? "#cfdcf5" : "#f0e2b8"); face.position.set(1.6, 0.22, 0.55); const fenteL = boite(1.0, 0.07, 0.08, C.noir); fenteL.position.set(1.6, 0.26, 0.58); g.add(l, face, fenteL); }
-    const led = boite(0.1, 0.06, 0.04, mat(C.ok, { emissive: C.ok, emissiveIntensity: 0 })); led.position.set(2.2, 0.1, m ? 1.05 : 0.59); g.led = led;
+    const led = boite(0.1, 0.06, 0.04, mat(C.ok, { emissive: C.ok, emissiveIntensity: 0 })); led.position.set(2.5, 0.12, m ? 1.52 : 0.59); g.led = led;
     const nappe = boite(0.75, 0.04, 0.6, C.nappe); nappe.position.set(0.42, 0.05, 0);
     const prise = boite(0.3, 0.16, 1.0, C.noir); prise.position.set(0, 0.1, 0);
     const ergotN = boite(0.12, 0.17, 0.22, C.or); ergotN.position.set(0, 0.1, 0.55);
-    const e = plaque(0.8, 0.4, String(CATALOGUE.lecteur.paliers[k].mots), ACCENT[k], "mots"); e.position.set(1.6, m ? 0.74 : 0.455, -0.3);
+    const e = plaque(0.8, 0.4, String(CATALOGUE.lecteur.paliers[k].mots), ACCENT[k], "mots"); e.position.set(1.7, m ? 1.05 : 0.455, -0.4);
     g.add(led, nappe, prise, ergotN, e); return g;
   }
   alimentation(k) {
     const g = new THREE.Group();
-    const bloc = boite(1.4, 1.0, 1.4, k === 1 ? "#4a5a7a" : k === 2 ? "#3a3030" : "#8a8f9f", { metalness: 0.4, roughness: 0.45 }); bloc.position.set(2.2, 0.5, 0);
-    for (let i = 0; i < 5; i++) { const t = boite(1.2, 0.04, 0.03, C.noir); t.position.set(2.2, 0.2 + i * 0.16, -0.71); g.add(t); }
-    const e = plaque(0.9, 0.5, `${CATALOGUE.alim.paliers[k].fournit} W`, ACCENT[k]); e.position.set(2.2, 1.01, 0);
-    const prisemur = boite(0.5, 0.3, 0.1, C.noir); prisemur.position.set(2.2, 0.4, -0.72);
+    const bloc = boite(1.9, 1.2, 2.1, k === 1 ? "#4a5a7a" : k === 2 ? "#3a3030" : "#8a8f9f", { metalness: 0.4, roughness: 0.45 }); bloc.position.set(2.05, 0.6, 0.35);
+    for (let i = 0; i < 6; i++) { const t = boite(1.6, 0.04, 0.03, C.noir); t.position.set(2.05, 0.2 + i * 0.17, -0.71); g.add(t); }
+    const e = plaque(1.1, 0.6, `${CATALOGUE.alim.paliers[k].fournit} W`, ACCENT[k]); e.position.set(2.05, 1.21, 0.6);
+    const prisemur = boite(0.5, 0.3, 0.1, C.noir); prisemur.position.set(2.05, 0.45, -0.72);
     const corps = boite(1.02, 0.34, 0.42, "#e8e4d8"); corps.position.y = 0.17; const clip = boite(0.3, 0.38, 0.08, C.or); clip.position.set(0, 0.19, 0.25);
     const FILS = ["#ffd21f", "#e14b4b", "#1b1d26", "#ff8c1a", "#1b1d26", "#e14b4b", "#ffd21f", "#1b1d26", "#8b5cf6", "#1b1d26", "#e14b4b", "#3d8bff"];
     for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) {
       const x = -0.41 + i * 0.075, z = -0.1 + r * 0.2;
       const trou = boite(0.05, 0.02, 0.05, C.noir); trou.position.set(x, 0.345, z); g.add(trou);
-      const courbe = new THREE.CatmullRomCurve3([V(x, 0.36, z), V(x + 0.3, 0.42, z * 0.6), V(1.4, 0.3 + r * 0.06, 0)]);
+      const courbe = new THREE.CatmullRomCurve3([V(x, 0.36, z), V(x + 0.3, 0.42, z * 0.6), V(1.1, 0.3 + r * 0.06, 0)]);
       const fil = new THREE.Mesh(new THREE.TubeGeometry(courbe, 10, 0.016, 6, false), mat(FILS[i], { roughness: 0.7 })); g.add(fil);
     }
     g.add(bloc, e, prisemur, corps, clip); return g;
@@ -329,8 +332,8 @@ export class Machine3D {
     this.toleMat = mat("#ffffff", { map: TEX.tole(), roughness: 0.55, metalness: 0.2 }); this.facadeMat = mat("#cfc9b8");
     const corps = boite(8.8, 1.9, 6.0, this.toleMat); corps.position.set(1.0, 0.65, 0.1);
     const facade = boite(8.9, 1.95, 0.08, this.facadeMat); facade.position.set(1.0, 0.65, 3.14);
-    const fenteB = boite(1.15, 0.12, 0.06, C.noir); fenteB.position.set(4.0, 0.75, 3.19);
-    const trait = boite(1.7, 0.5, 0.02, "#bfb9a8"); trait.position.set(4.0, 0.75, 3.185); this.traitBoitier = trait;
+    const fenteB = boite(1.95, 0.14, 0.06, C.noir); fenteB.position.set(4.1, 0.75, 3.19);
+    const trait = boite(2.5, 0.55, 0.02, "#bfb9a8"); trait.position.set(4.1, 0.75, 3.185); this.traitBoitier = trait;
     const led = boite(0.14, 0.06, 0.04, C.ok); led.position.set(3.3, 0.5, 3.19); this.ledBoitier = led;
     const bouton = cylindre(0.24, 0.1, C.alerte); bouton.rotation.x = Math.PI / 2; bouton.position.set(-2.4, 0.65, 3.2); bouton.userData = { role: "bouton", nom: "Bouton d'allumage", detail: "allume, ou éteint" }; this.boutonBoitier = bouton;
     const reset = cylindre(0.12, 0.1, "#9aa5c1"); reset.rotation.x = Math.PI / 2; reset.position.set(-1.7, 0.65, 3.2); reset.userData = { role: "reset", nom: "Bouton de redémarrage", detail: "la machine repart du BIOS" };
@@ -354,10 +357,11 @@ export class Machine3D {
     this.bande.visible = k === 2;
   }
   disquette(nom, couleur, description = "") {
-    const g = new THREE.Group(); const d = boite(0.9, 0.04, 0.9, "#1b1d26"); const et = boite(0.6, 0.045, 0.38, mat("#ffffff", { map: TEX.etiquette(nom, couleur), roughness: 0.9 })); et.position.set(0, 0.005, -0.22);
-    const vol = boite(0.32, 0.045, 0.3, "#9aa5c1", { metalness: 0.6, roughness: 0.3 }); vol.position.set(0.12, 0.005, 0.22); const trou = cylindre(0.1, 0.05, "#444a60", 16); trou.position.set(0, 0, 0.1); g.add(d, et, vol, trou);
+    const g = new THREE.Group(); const d = boite(1.8, 0.07, 1.88, "#1b1d26"); const et = boite(1.2, 0.075, 0.76, mat("#ffffff", { map: TEX.etiquette(nom, couleur), roughness: 0.9 })); et.position.set(0, 0.005, -0.46);
+    const vol = boite(0.64, 0.075, 0.6, "#9aa5c1", { metalness: 0.6, roughness: 0.3 }); vol.position.set(0.24, 0.005, 0.44); const trou = cylindre(0.2, 0.08, "#444a60", 16); trou.position.set(0, 0, 0.2); g.add(d, et, vol, trou);
     g.userData = { role: "disquette", nom }; g.traverse((o) => { o.userData.disquette = nom; o.userData.nom = `Disquette « ${nom} »`; o.userData.detail = description; });
-    const k = Object.keys(this.disquettes).length, rang = k < 3 ? 0 : 1; g.position.set(3.5 + (k % 3) * 1.1 + rang * 0.55, -0.26, 4.0 + rang * 1.1); this.scene.add(g); this.cliquables.push(g);
+    // une colonne de quatre à droite du clavier, la cinquième à côté : tout reste dans le champ de la vue de départ
+    const k = Object.keys(this.disquettes).length; g.position.set(k < 4 ? 7.0 : 9.2, -0.26, k < 4 ? 4.6 + k * 2.1 : 4.6); this.scene.add(g); this.cliquables.push(g);
     this.disquettes[nom] = { groupe: g, repos: g.position.clone(), couleur };
   }
 
@@ -486,7 +490,7 @@ export class Machine3D {
     this.sur({ type: "boitier", pose: false });
   }
   remettreBoitier() { if (this.etat.boitier || !this.montee()) return; this.etat.boitierRetire = false; this.poserBoitier(true); }
-  positionDisquette(boitier = this.etat.boitier) { return boitier ? V(4.0, 0.75, 3.35) : V(4.0, 0.42, 2.3); }
+  positionDisquette(boitier = this.etat.boitier) { return boitier ? V(4.1, 0.75, 3.6) : V(4.1, 0.45, 2.9); }
   insererDisquette(nom) {
     if (!this.etat.lecteur) { this.sur({ type: "refus", piece: "disquette", raison: "il n'y a pas de lecteur" }); return; }
     if (this.etat.disquette && this.etat.disquette !== nom) { this.sur({ type: "refus", piece: "disquette", raison: `le lecteur contient déjà « ${this.etat.disquette} » : éjecte-la` }); return; }
@@ -566,7 +570,7 @@ export class Machine3D {
       this.pieces[nom].groupe.traverse((o) => { if (!o.isMesh) return; const t = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); const vo = t.x * t.y * t.z; if (vo > vol) { vol = vo; gros = o; } });
       v = new THREE.Box3().setFromObject(gros).getCenter(new THREE.Vector3());
     }
-    else if (nom.startsWith("support:")) { const m = this.supports[nom.slice(8)]; v = m && m[m.length - 1].getWorldPosition(new THREE.Vector3()); }
+    else if (nom.startsWith("support:")) { const m = this.supports[nom.slice(8)]; v = m && m[0].getWorldPosition(new THREE.Vector3()).add(V(0, 0.1, 0)); }   // le connecteur, pas la baie (qu'une pièce voisine peut cacher)
     else if (nom.startsWith("disquette:")) { const d = this.disquettes[nom.slice(10)]; v = d && d.groupe.position.clone().add(V(0, 0, -0.15)); }
     else if (nom === "bouton") v = (this.etat.boitier ? this.boutonBoitier : this.bouton).getWorldPosition(new THREE.Vector3());
     else if (nom === "reset") v = (this.etat.boitier ? this.boitier.children.find((o) => o.userData.role === "reset") : this.scene.children.find((o) => o.userData.role === "reset")).getWorldPosition(new THREE.Vector3());
@@ -600,7 +604,7 @@ export class Machine3D {
     const g = new THREE.Group();
     const m = k === 0 ? mat("#ffffff", { map: TEX.tole(), roughness: 0.55, metalness: 0.2 }) : k === 1 ? mat("#23252c", { roughness: 0.4, metalness: 0.3 }) : mat("#bfe3ff", { transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false });
     const corps = boite(2.4, 0.6, 1.6, m); const facade = boite(2.42, 0.62, 0.04, k === 0 ? "#cfc9b8" : k === 1 ? "#1b1d22" : mat("#bfe3ff", { transparent: true, opacity: 0.45, depthWrite: false })); facade.position.z = 0.81;
-    const fenteB = boite(0.5, 0.05, 0.03, C.noir); fenteB.position.set(0.7, 0.05, 0.83); const bouton = cylindre(0.08, 0.04, C.alerte); bouton.rotation.x = Math.PI / 2; bouton.position.set(-0.8, 0, 0.84);
+    const fenteB = boite(0.6, 0.05, 0.03, C.noir); fenteB.position.set(0.7, 0.05, 0.83); const bouton = cylindre(0.08, 0.04, C.alerte); bouton.rotation.x = Math.PI / 2; bouton.position.set(-0.8, 0, 0.84);
     g.add(corps, facade, fenteB, bouton);
     if (k === 2) { const carte = boite(1.8, 0.04, 1.2, mat("#ffffff", { map: TEX.circuit() })); carte.position.y = -0.2; g.add(carte); const led = boite(2.3, 0.03, 0.03, mat("#ff4d8b", { emissive: "#ff4d8b", emissiveIntensity: 1.5 })); led.position.set(0, 0.3, 0.8); g.add(led); }
     return g;
@@ -640,42 +644,43 @@ export class Machine3D {
     const droit = new THREE.Mesh(new THREE.PlaneGeometry(P, S.plafond - S.sol), platre()); droit.rotation.y = -Math.PI / 2; droit.position.set(S.murDroit, (S.sol + S.plafond) / 2, (S.murFond + S.murDevant) / 2); s.add(droit);
     const devant = new THREE.Mesh(new THREE.PlaneGeometry(L, S.plafond - S.sol), platre()); devant.rotation.y = Math.PI; devant.position.set((S.murGauche + S.murDroit) / 2, (S.sol + S.plafond) / 2, S.murDevant); s.add(devant);
     const plafond = new THREE.Mesh(new THREE.PlaneGeometry(L, P), mat("#e8e6e0")); plafond.rotation.x = Math.PI / 2; plafond.position.set((S.murGauche + S.murDroit) / 2, S.plafond, (S.murFond + S.murDevant) / 2); s.add(plafond);
-    for (const [w, h, d, x, z] of [[L, 0.5, 0.15, (S.murGauche + S.murDroit) / 2, S.murFond + 0.07], [0.15, 0.5, P, S.murGauche + 0.07, (S.murFond + S.murDevant) / 2], [0.15, 0.5, P, S.murDroit - 0.07, (S.murFond + S.murDevant) / 2]]) { const pl = boite(w, h, d, "#e8e6e0"); pl.position.set(x, S.sol + 0.25, z); s.add(pl); }
+    for (const [w, h, d, x, z] of [[L, 1.6, 0.2, (S.murGauche + S.murDroit) / 2, S.murFond + 0.1], [0.2, 1.6, P, S.murGauche + 0.1, (S.murFond + S.murDevant) / 2], [0.2, 1.6, P, S.murDroit - 0.1, (S.murFond + S.murDevant) / 2]]) { const pl = boite(w, h, d, "#e8e6e0"); pl.position.set(x, S.sol + 0.8, z); s.add(pl); }
     // la lampe de bureau éclaire l'établi (le modèle vient après)
-    this.lampe = new THREE.SpotLight("#ffe2b0", R.pc.lampe, 26, 0.55, 0.6, 1.2); this.lampe.position.set(-5.8, 3.8, -6.4); this.lampe.target.position.set(0, 0, -0.3); this.lampe.castShadow = true; this.lampe.shadow.mapSize.set(1024, 1024); this.lampe.shadow.bias = -0.0005; s.add(this.lampe, this.lampe.target);
+    this.lampe = new THREE.SpotLight("#ffe2b0", R.pc.lampe, 40, 0.5, 0.6, 1.0); this.lampe.position.set(-7.0, 7.8, -8.6); this.lampe.target.position.set(0, 0, -0.3); this.lampe.castShadow = true; this.lampe.shadow.mapSize.set(1024, 1024); this.lampe.shadow.bias = -0.0005; s.add(this.lampe, this.lampe.target);
     this.scene.fog = null; this.scene.background = new THREE.Color("#2a2f45");
   }
   // Les modèles libres : le bureau, le moniteur CRT, le clavier, le décor ; puis les pièces se rhabillent.
   async habiller() {
     const s = this.scene, poser = (m, x, y, z, ry = 0, nom = "") => { m.position.set(x, y, z); m.rotation.y = ry; m.userData.nom = nom || m.userData.nom; s.add(m); this.decor.push(m); return m; };
-    const [bureau, moniteur, clavier, lecteur, cpu, ram] = await Promise.all([modele("bureau", { taille: 26 }), modele("moniteur", { taille: 5.0, rotation: 2 }), modele("clavier", { taille: 4.2 }), modele("lecteur", { taille: 2.15 }), modele("cpu", { taille: 1.15 }), modele("ram", { taille: 2.8, rotation: 1 })]);
+    const [bureau, moniteur, clavier, lecteur, cpu, ram] = await Promise.all([modele("bureau", { taille: 32 }), modele("moniteur", { taille: 7.2, rotation: 2 }), modele("clavier", { taille: 8.6 }), modele("lecteur", { taille: 3.0 }), modele("cpu", { taille: 1.15 }), modele("ram", { taille: 2.8, rotation: 1 })]);
     // le bureau : son plateau sous le tapis, étiré en profondeur
-    bureau.scale.z *= 1.45; const dimB = bureau.userData.dimensions; bureau.scale.y *= (-0.34 - SALLE.sol) / dimB.y; dimB.y = -0.34 - SALLE.sol;   // ses pieds sur le sol, son plateau sous le tapis
+    const dimB = bureau.userData.dimensions; bureau.scale.z *= 24 / dimB.z; dimB.z = 24; bureau.scale.y *= (-0.34 - SALLE.sol) / dimB.y; dimB.y = -0.34 - SALLE.sol;   // 160 × 120 cm, ses pieds sur le sol, son plateau sous le tapis
     poser(bureau, 0, SALLE.sol, 0, 0, "bureau"); this.scene.remove(this.planProvisoire);
     bureau.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set("#d8b48a"); } });   // le meuble, éclairci
-    const dessus = boite(26.4, 0.1, dimB.z + 0.4, TEX.pbr("Wood051", [4, 3])); dessus.position.set(0, -0.35, 0); dessus.receiveShadow = true; dessus.userData.nom = "dessus"; s.add(dessus); this.decor.push(dessus);   // le plateau en bois clair
+    const dessus = boite(32.4, 0.1, dimB.z + 0.4, TEX.pbr("Wood051", [5, 4])); dessus.position.set(0, -0.35, 0); dessus.receiveShadow = true; dessus.userData.nom = "dessus"; s.add(dessus); this.decor.push(dessus);   // le plateau en bois clair
     // le moniteur : la dalle vient se coller sur son tube
-    poser(moniteur, ECRAN.centre.x, -0.3, -6.9, 0, "moniteur"); this.scene.remove(this.moniteurProvisoire); this.cliquables = this.cliquables.filter((c) => c !== this.moniteurProvisoire.children[0]);
+    poser(moniteur, ECRAN.centre.x, -0.3, -8.0, 0, "moniteur"); this.scene.remove(this.moniteurProvisoire); this.cliquables = this.cliquables.filter((c) => c !== this.moniteurProvisoire.children[0]);
     moniteur.traverse((o) => { o.userData = { role: "ecran", nom: "L'écran", detail: this.etat.allume ? "clique-le pour le voir en grand" : "éteint tant que la machine ne tourne pas" }; }); moniteur.userData.nom = "moniteur"; this.cliquables.push(moniteur); this.ecranMeshes = [this.dalle, moniteur];
-    const bb = new THREE.Box3().setFromObject(moniteur); this.dalle.position.set(ECRAN.centre.x, -0.3 + (bb.max.y + 0.3) * 0.56, bb.max.z - 0.3); ECRAN.centre.copy(this.dalle.position);
+    const bb = new THREE.Box3().setFromObject(moniteur); this.dalle.position.set(ECRAN.centre.x, -0.3 + (bb.max.y + 0.3) * 0.56, bb.max.z - 0.42); ECRAN.centre.copy(this.dalle.position);
+    ECRAN.largeur = (bb.max.x - bb.min.x) * 0.76; ECRAN.hauteur = ECRAN.largeur * 0.75; this.dalle.geometry.dispose(); this.dalle.geometry = new THREE.PlaneGeometry(ECRAN.largeur, ECRAN.hauteur);   // la dalle à la taille du tube (4/3)
     this.cables.ecran.points = [V(ECRAN.centre.x, 0.9, bb.min.z + 0.6), V(ECRAN.centre.x + 0.4, -0.22, bb.max.z + 0.3)];
     // le clavier
     // le modèle du clavier est dessiné en diagonale : on cherche l'angle qui rend sa boîte la plus petite, le grand côté le long de x
     // (boîtes précises : les sommets, pas les boîtes locales, puisque le modèle est tourné dans sa géométrie)
     let meilleur = 0, aire = Infinity; for (let a = -Math.PI / 2; a <= Math.PI / 2; a += Math.PI / 90) { clavier.rotation.y = a; clavier.updateMatrixWorld(true); const t = new THREE.Box3().setFromObject(clavier, true).getSize(new THREE.Vector3()); if (t.x * t.z < aire && t.x > t.z) { aire = t.x * t.z; meilleur = a; } }
-    poser(clavier, 0.3, -0.3, 4.7, meilleur, "clavier"); this.scene.remove(this.clavierProvisoire); this.cliquables = this.cliquables.filter((c) => c !== this.clavierProvisoire); clavier.traverse((o) => { o.userData = { role: "clavier", nom: "Le clavier", detail: "ce que tu tapes va dans la mémoire, case 1792" }; }); clavier.userData.nom = "clavier"; this.cliquables.push(clavier);
+    poser(clavier, 1.2, -0.3, 5.6, meilleur, "clavier"); this.scene.remove(this.clavierProvisoire); this.cliquables = this.cliquables.filter((c) => c !== this.clavierProvisoire); clavier.traverse((o) => { o.userData = { role: "clavier", nom: "Le clavier", detail: "ce que tu tapes va dans la mémoire, case 1792" }; }); clavier.userData.nom = "clavier"; this.cliquables.push(clavier);
     // le processeur, la barrette et le lecteur : les modèles entrent dans les pièces
     cpu.children[0].rotation.x = -Math.PI / 2; cpu.updateMatrixWorld(true); const bc = new THREE.Box3().setFromObject(cpu); cpu.children[0].position.y -= bc.min.y;
     this.modeles = { cpu, ram, lecteur }; this.rhabiller();
     // le décor
-    const [chaise, lampe, etagere, fenetre, tableau, plante, tasse, tournevis, boiteDisquettes, carton] = await Promise.all([modele("chaise", { taille: 7.6 }), modele("lampe", { taille: 4.2, rotation: 1 }), modele("etagere", { taille: 10 }), modele("fenetre", { taille: 8 }), modele("tableau", { taille: 7.5 }), modele("plante", { taille: 2.6 }), modele("tasse", { taille: 0.9 }), modele("tournevis", { taille: 1.7 }), modele("boite-disquettes", { taille: 1.9 }), modele("carton", { taille: 2.4 })]);
-    poser(chaise, 10.5, SALLE.sol, 6.5, 2.6, "chaise"); poser(lampe, -6.4, -0.3, -7.0, 0, "lampe"); poser(etagere, 8.5, SALLE.sol, SALLE.murFond + 0.9, 0, "etagere"); poser(fenetre, SALLE.murGauche + 0.36, 1.5, -2, Math.PI / 2, "fenetre");
-    poser(tableau, -1.0, 5.2, SALLE.murFond + 0.05, 0, "tableau"); this.tableau = tableau; this.etapesMur(this.etapesEnAttente || []);
-    poser(plante, 7.4, -0.3, -4.6, 0, "plante"); poser(tasse, -3.3, -0.3, 6.4, -0.6, "tasse"); poser(tournevis, -0.8, -0.3, 7.6, 0.3, "tournevis"); poser(boiteDisquettes, 7.2, -0.3, 4.3, -0.3, "boite-disquettes");
-    poser(carton, SALLE.murGauche + 2.2, SALLE.sol, SALLE.murFond + 2.0, 0.3, "carton"); const carton2 = carton.clone(true); poser(carton2, SALLE.murGauche + 2.4, SALLE.sol + carton.userData.dimensions.y * 0.78, SALLE.murFond + 2.1, -0.2, "carton2");
+    const [chaise, lampe, etagere, fenetre, tableau, plante, tasse, tournevis, boiteDisquettes, carton] = await Promise.all([modele("chaise", { taille: 22 }), modele("lampe", { taille: 9, rotation: 1 }), modele("etagere", { taille: 32 }), modele("fenetre", { taille: 30 }), modele("tableau", { taille: 18 }), modele("plante", { taille: 10 }), modele("tasse", { taille: 2.0 }), modele("tournevis", { taille: 4.0 }), modele("boite-disquettes", { taille: 3.4 }), modele("carton", { taille: 8 })]);
+    poser(chaise, 17, SALLE.sol, 20, 2.8, "chaise"); poser(lampe, -8.6, -0.3, -9.2, 0, "lampe"); poser(etagere, 17.0, SALLE.sol, SALLE.murFond + 3.4, 0, "etagere"); poser(fenetre, SALLE.murGauche + 0.9, 4, -4, Math.PI / 2, "fenetre");
+    poser(tableau, -1.0, 8.5, SALLE.murFond + 0.1, 0, "tableau"); this.tableau = tableau; this.etapesMur(this.etapesEnAttente || []);
+    poser(plante, 11.5, -0.3, -8.5, 0, "plante"); poser(tasse, -5.4, -0.3, 9.2, -0.6, "tasse"); poser(tournevis, 1.5, -0.3, 9.8, 0.3, "tournevis"); poser(boiteDisquettes, 12.9, -0.3, 5.0, -0.3, "boite-disquettes");
+    poser(carton, SALLE.murGauche + 5.5, SALLE.sol, SALLE.murFond + 5.0, 0.3, "carton"); const carton2 = carton.clone(true); poser(carton2, SALLE.murGauche + 6.0, SALLE.sol + carton.userData.dimensions.y * 0.78, SALLE.murFond + 5.2, -0.2, "carton2");
     this.modeles.carton = carton;
     // une fenêtre dans le mur : un rectangle clair derrière les carreaux
-    const jour = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 6.6), new THREE.MeshBasicMaterial({ color: "#dfefff" })); jour.rotation.y = Math.PI / 2; jour.position.set(SALLE.murGauche + 0.02, 1.5 + 3.3, -2); s.add(jour);
+    const jour = new THREE.Mesh(new THREE.PlaneGeometry(27, 25), new THREE.MeshBasicMaterial({ color: "#dfefff" })); jour.rotation.y = Math.PI / 2; jour.position.set(SALLE.murGauche + 0.05, 4 + 12.5, -4); s.add(jour);
     this.sur({ type: "modeles" });
   }
   // Les pièces déjà là se refont avec les modèles (même état, mêmes positions).
@@ -693,7 +698,7 @@ export class Machine3D {
   etapesMur(liste) {
     this.etapesEnAttente = liste; if (!this.tableau) return;
     for (const n of this.notes) this.scene.remove(n); this.notes = [];
-    const cols = 4, w = 1.45, h = 1.45;
+    const cols = 4, w = 3.4, h = 3.4;
     liste.slice(0, 8).forEach((e, i) => {
       const c = document.createElement("canvas"); c.width = 256; c.height = 256; const g = c.getContext("2d");
       g.fillStyle = ["#fff07a", "#ffd27a", "#b8f07a", "#7ad8ff"][i % 4]; g.fillRect(0, 0, 256, 256); g.fillStyle = "#1b1d26"; g.font = "bold 30px sans-serif"; g.fillText(`${i + 1}.`, 16, 40);
@@ -701,7 +706,7 @@ export class Machine3D {
       if (e.fait) { g.strokeStyle = "#e14b4b"; g.lineWidth = 10; g.beginPath(); g.moveTo(24, 150); g.lineTo(232, 110); g.stroke(); }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       const note = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
-      note.position.set(this.tableau.position.x - 2.7 + (i % cols) * 1.8, this.tableau.position.y + 2.9 - Math.floor(i / cols) * 1.75, SALLE.murFond + 0.26); note.rotation.z = (i % 2 ? -1 : 1) * 0.04; note.castShadow = true;
+      note.position.set(this.tableau.position.x - 6.3 + (i % cols) * 4.2, this.tableau.position.y + 8.2 - Math.floor(i / cols) * 4.1, SALLE.murFond + 0.5); note.rotation.z = (i % 2 ? -1 : 1) * 0.04; note.castShadow = true;
       this.scene.add(note); this.notes.push(note);
     });
   }
@@ -775,7 +780,7 @@ export class Machine3D {
     for (const n of this.notes) out.push({ nom: "note", type: "note", b: boite(n) });
     return out.map((s) => ({ ...s, b: { min: s.b.min.toArray(), max: s.b.max.toArray() } }));
   }
-  borner() { const c = this.controls.target; c.x = Math.max(-9, Math.min(9, c.x)); c.y = Math.max(-0.3, Math.min(4, c.y)); c.z = Math.max(-7, Math.min(8, c.z)); if (this.camera.position.y < 0.2) this.camera.position.y = 0.2; }
+  borner() { const c = this.controls.target; c.x = Math.max(-10, Math.min(12, c.x)); c.y = Math.max(-0.3, Math.min(6, c.y)); c.z = Math.max(-9, Math.min(10, c.z)); if (this.camera.position.y < 0.2) this.camera.position.y = 0.2; }
   appliquerQualite(niveau) {
     const haute = niveau === "haute"; this.qualite.bloom = haute; this.qualite.ombres = haute && !!R.pc.ombres;
     this.renderer.shadowMap.enabled = this.qualite.ombres; this.renderer.setPixelRatio(haute ? Math.min(1.5, devicePixelRatio) : 1);
@@ -800,8 +805,8 @@ export class Machine3D {
       if (k < 0.5) carton.position.y = -0.3 + 3.8 * (1 - Math.pow(k / 0.5, 2));
       else if (k < 0.55) { if (carton.position.y !== -0.3) { carton.position.y = -0.3; this.poussiere(repos.clone().setY(-0.2), 8, 0.3); this.secouer(0.3); this.sur({ type: "choc", quoi: "carton" }); } }
       else if (k < 1.2) { g.visible = true; g.position.y = repos.y - 0.6 + 1.3 * facile((k - 0.55) / 0.65); }
-      else if (k < 1.5) { g.position.y = repos.y + 0.7 - 0.7 * facile((k - 1.2) / 0.3); carton.position.x += 0.06; carton.scale.multiplyScalar(0.96); }
-      else { g.position.copy(repos); this.scene.remove(carton); return false; }
+      else if (k < 1.5) { g.visible = true; g.position.y = repos.y + 0.7 - 0.7 * facile((k - 1.2) / 0.3); carton.position.x += 0.06; carton.scale.multiplyScalar(0.96); }
+      else { g.visible = true; g.position.copy(repos); this.scene.remove(carton); return false; }   // (une image lente peut sauter les étapes du milieu)
       return true;
     });
     return p;

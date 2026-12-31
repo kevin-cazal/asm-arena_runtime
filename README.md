@@ -207,6 +207,14 @@ L'immersion (Kevin, 31/12, page « PC Immersion », tout en A sauf la souris) :
   montée tient dans son boîtier sans que celui-ci touche le clavier, l'écran, les disquettes ; que
   chaque cible cliquable est sous le rayon depuis la vue de départ, la machine montée et la vue
   carte mère ; et que les vues cadrent ce qu'elles doivent (`machine.cible` rend null hors du panneau).
+  Les proportions (Kevin, 31/12 : « also check for proportion ») : l'unité de la scène vaut 5 cm
+  (`UNITE_CM`, la carte mère fait 6 × 5 unités = 30 × 25 cm) et chaque objet a la taille d'un vrai
+  à ±35 % : tube 14 pouces, clavier compact de 43 cm, bureau de 160 × 120 × 75 cm, chaise de
+  110 cm, lampe de 45 cm, bibliothèque de 160 cm, fenêtre de 150 cm, tableau de 90 cm, plante,
+  tasse, tournevis, cartons, disquettes de 9,4 cm, barrette de 13,3 cm, lecteur 3,5 pouces, bloc
+  SFX ; le processeur reste plus gros qu'un vrai (lisibilité, entre 0,8 et 1,3 unité). Le scénario
+  vérifie aussi les rapports : le clavier fait la largeur du boîtier, l'écran est moins large que
+  lui, la disquette entre de peu dans la fente, le dossier de la chaise dépasse le bureau.
 - L'écran : un shader de tube cathodique sur la dalle (`pc/js/crt.js`) : bombé (`pc.crtCourbure`),
   lignes de balayage (`pc.crtLignes`), halo, vignettage, la ligne blanche qui s'ouvre à l'allumage.
 - Le guide (`pc.guide`) : pièce en main, son support porte un anneau qui respire et un fantôme de
