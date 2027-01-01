@@ -132,9 +132,9 @@ de pièces à gauche, l'écran au fond, le clavier devant, cinq disquettes. Six 
 avec son détrompeur : le processeur (le point dans le coin du triangle), la barrette (l'encoche en
 face de l'ergot), le lecteur et sa nappe (l'ergot dans le creux), la prise de l'écran (un trapèze),
 la prise du clavier (ronde, une encoche), le bloc d'alimentation (sa prise à clip sur le connecteur
-à loquet, la boîte dans la baie du fond). On clique une pièce (elle se soulève et brille), on la
-tourne (R, toujours un quart de tour dans le même sens), on clique son support ; mal tournée elle
-cogne et revient. Une infobulle nomme ce que le pointeur survole. Les câbles (écran, clavier,
+à loquet, la boîte dans la baie du fond). On clique une pièce (elle se soulève et brille), on clique son support,
+elle s'y pose (Kevin, 1/1 : plus de rotation à aligner ; les repères dorés des détrompeurs restent,
+en décor, et le sujet dit à quoi ils servent sur une vraie carte). Une infobulle nomme ce que le pointeur survole. Les câbles (écran, clavier,
 cordon mural) suivent leur prise. Quand tout est posé, le boîtier descend sur la machine (bouton
 rouge et fente du lecteur en façade ; « Retirer / Remettre le boîtier »). L'état (pièces posées,
 boîtier, disquette) est sauvé dans `localStorage` (`pc.etat`) ; `AsmPc.suivreEtape(step, params)`
@@ -218,8 +218,8 @@ L'immersion (Kevin, 31/12, page « PC Immersion », tout en A sauf la souris) :
 - L'écran : un shader de tube cathodique sur la dalle (`pc/js/crt.js`) : bombé (`pc.crtCourbure`),
   lignes de balayage (`pc.crtLignes`), halo, vignettage, la ligne blanche qui s'ouvre à l'allumage.
 - Le guide (`pc.guide`) : pièce en main, son support porte un anneau qui respire et un fantôme de
-  la pièce dans sa rotation actuelle, vert si le détrompeur coïncide, rouge sinon ; R fait tourner
-  le fantôme.
+  la pièce posée, en vert.
+  
 - La caméra : une intro (la caméra entre dans la pièce, une fois par session, `pc.intro`), trois
   vues (établi, carte mère de dessus, écran), l'orbite bornée au-dessus du bureau, et quand on
   prend une pièce la caméra glisse pour cadrer la pièce et son support.

@@ -15,7 +15,6 @@
 <body>
 <header class="barre">
   <span class="titre">Monter le PC</span>
-  <button id="tourner" type="button">Tourner la pièce (R)</button>
   <button id="ejecter" type="button">Éjecter la disquette</button>
   <button id="boitier" type="button" hidden>Retirer le boîtier</button>
   <span class="groupe-vues"><button id="vue-etabli" type="button">Vue : l'établi</button><button id="vue-carte" type="button">Vue : la carte mère</button><button id="vue-ecran" type="button">Vue : l'écran</button></span>
@@ -23,7 +22,7 @@
   <button id="allumer" type="button" class="primaire">Allumer</button>
   <span class="hud" title="crédits · vitesse du processeur · température"><span class="hud-item"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a3 3 0 1 0 0 5"/></svg><b id="hud-credits">0</b></span><span class="hud-item" id="hud-vitesse">300 c/s</span><span class="hud-item" id="hud-temp">0 °</span></span>
   <button id="credits-bouton" type="button" class="discret">Crédits</button>
-  <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, tourne-le, clique son support.</span>
+  <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, puis clique son support.</span>
 </header>
 <div id="dock"></div>
 <main id="contenus">
@@ -59,10 +58,10 @@
   <section class="panneau" id="panneau-aide">
     <h2>Les étapes</h2>
     <ol id="etapes">
-      <li data-etape="cpu">Poser le processeur : le point doré dans le coin du triangle.</li>
+      <li data-etape="cpu">Poser le processeur dans son support.</li>
       <li data-etape="radiateur">Poser le radiateur sur le processeur.</li>
-      <li data-etape="ram">Insérer la barrette : l'encoche en face de l'ergot.</li>
-      <li data-etape="lecteur">Brancher le lecteur : l'ergot de la nappe dans le creux.</li>
+      <li data-etape="ram">Insérer la barrette dans sa fente.</li>
+      <li data-etape="lecteur">Brancher la nappe du lecteur sur son connecteur.</li>
       <li data-etape="brancher">Brancher l'écran, le clavier et le bloc d'alimentation sur leurs ports.</li>
       <li data-etape="allume">Allumer. Sans disquette, le BIOS attend un système.</li>
       <li data-etape="os">Insérer la disquette OS, redémarrer : le moniteur répond.</li>

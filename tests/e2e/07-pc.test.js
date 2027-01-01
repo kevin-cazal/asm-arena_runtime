@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 // La piste « Monter le PC » : les détrompeurs, le branchement, le boîtier, l'état sauvé, la caméra
 // sur l'écran et le terminal, le BIOS, le moniteur, les disquettes, le tuyau ; la boutique, les
 // paliers, l'énergie, la chaleur.
-const MONTAGE = [["cpu", 2], ["refroidissement", 0], ["ram", 3], ["lecteur", 2], ["ecran", 2], ["clavier", 3], ["alim", 2]];
+const MONTAGE = [["cpu", 0], ["refroidissement", 0], ["ram", 0], ["lecteur", 0], ["ecran", 0], ["clavier", 0], ["alim", 0]];   // (plus de rotation : le second nombre ne sert plus)
 // Ouvrir la page et attendre la fin de l'intro de la caméra (elle vole pendant 2,4 s).
 const ouvrir = async (page, base) => { await page.goto(base + "pc/index.html?qualite=basse"); await page.waitForFunction(() => window.AsmPc && window.AsmPc.machine, null, { timeout: 20000 }); await page.waitForFunction(() => !window.AsmPc.machine.introVol && !window.AsmPc.machine.vol, null, { timeout: 20000 }); await page.waitForTimeout(300); };
 const camStable = (page) => page.waitForFunction(() => !window.AsmPc.machine.occupee(), null, { timeout: 15000 });
-// Monter : prendre la pièce (type:palier) sur le plateau, la tourner, la poser sur le support de son type.
+// Monter : prendre la pièce (type:palier) sur le plateau, la poser sur le support de son type.
 const monter = async (page, pieces = MONTAGE, palier = 0) => { for (const [piece, tours] of pieces) { await page.waitForFunction(([n, k]) => { const p = window.AsmPc.machine.pieces[`${n}:${k}`]; return p && p.groupe.visible && Math.abs(p.groupe.position.y - p.repos.y) < 0.01; }, [piece, palier], { timeout: 15000 }).catch(() => { throw new Error(`${piece}:${palier} n'est pas sur le plateau, prête à être prise`); });   // (livrée par le carton, posée sur le plateau)
-  await page.evaluate(([n, k]) => window.AsmPc.machine.prendre(`${n}:${k}`), [piece, palier]); for (let k = 0; k < tours; k++) await page.evaluate(() => window.AsmPc.machine.tourner()); await page.waitForTimeout(300); await page.evaluate((n) => window.AsmPc.machine.poser(n), piece); await page.waitForTimeout(250); } };
+  await page.evaluate(([n, k]) => window.AsmPc.machine.prendre(`${n}:${k}`), [piece, palier]); await page.waitForTimeout(300); await page.evaluate((n) => window.AsmPc.machine.poser(n), piece); await page.waitForTimeout(250); } };
 // Le texte du terminal (ce que l'élève voit) et celui de la mémoire écran (ce que la machine a écrit).
 const terminal = (page) => page.evaluate(() => { const b = window.AsmPc.terminal.buffer.active; let s = ""; for (let i = 0; i < 25; i++) s += b.getLine(i).translateToString(true).replace(/\s+$/, "") + "\n"; return s; });
 const ecranTexte = (page, lignes = 25) => page.evaluate((n) => { const a = window.AsmPc.arena; let s = ""; for (let l = 0; l < n; l++) { let t = ""; for (let i = 0; i < 40; i++) { const v = a.cells[l * 40 + i]; t += typeof v === "number" && v >= 32 ? String.fromCharCode(v) : " "; } s += t.trimEnd() + "\n"; } return s; }, lignes);
@@ -18,17 +18,15 @@ const faites = (page) => page.$$eval("#etapes li.fait", (e) => e.map((x) => x.da
 const attendre = async (page, motif, timeout = 20000) => { await page.waitForFunction((src) => { const b = window.AsmPc.terminal.buffer.active; let s = ""; for (let i = 0; i < 25; i++) s += b.getLine(i).translateToString(true).replace(/\s+$/, "") + "\n"; return new RegExp(src).test(s); }, motif.source, { timeout }); };
 
 export const tests = {
-  "monter le PC : une pièce mal tournée refuse ; la rotation va toujours dans le même sens ; une pièce choisie brille ; sans tout, rien ne s'allume": async ({ page, base }) => {
+  "monter le PC : sans pièce en main le support refuse ; une pièce sur le mauvais support refuse ; une pièce choisie brille et se pose d'un clic ; sans tout, rien ne s'allume": async ({ page, base }) => {
     await ouvrir(page, base);
     const M = (f, arg) => page.evaluate(f, arg);
     await M(() => window.AsmPc.machine.poser("cpu")); assert.match(await page.textContent("#message"), /prends d'abord/);
-    await M(() => { window.AsmPc.machine.prendre("cpu:0"); window.AsmPc.machine.poser("cpu"); }); await page.waitForTimeout(300);
-    assert.match(await page.textContent("#message"), /point doré/); assert.equal(await M(() => window.AsmPc.machine.etat.cpu), null);
-    // la pièce choisie est surlignée (émissif > 0) ; quatre quarts de tour font un tour complet, l'angle ne revient jamais en arrière
+    await M(() => window.AsmPc.machine.prendre("cpu:0")); await page.waitForTimeout(300);
+    // la pièce choisie est surlignée (émissif > 0) et le guide la montre sur son support
     assert.ok(await M(() => { let e = 0; window.AsmPc.machine.pieces["cpu:0"].groupe.traverse((o) => { if (o.isMesh) e = Math.max(e, o.material.emissiveIntensity); }); return e; }) > 0, "la pièce choisie ne brille pas");
-    const angles = []; for (let k = 0; k < 4; k++) { await M(() => window.AsmPc.machine.tourner()); angles.push(await M(() => window.AsmPc.machine.pieces["cpu:0"].angle)); }
-    for (let k = 1; k < 4; k++) assert.ok(angles[k] > angles[k - 1], "la rotation est repartie en arrière");
-    assert.equal(await M(() => window.AsmPc.machine.pieces["cpu:0"].rotation), 2);
+    assert.ok(await M(() => !!window.AsmPc.machine.guide.fantome), "pas de fantôme sur le support");
+    await M(() => window.AsmPc.machine.poser("ram")); assert.match(await page.textContent("#message"), /ne va pas là/); assert.equal(await M(() => window.AsmPc.machine.etat.cpu), null);
     await page.click("#allumer"); assert.match(await page.textContent("#message"), /Rien ne s'allume/);
     // le radiateur avant le processeur : refus ; une pièce sur le mauvais support : refus
     await M(() => { window.AsmPc.machine.prendre("refroidissement:0"); window.AsmPc.machine.poser("refroidissement"); }); assert.match(await page.textContent("#message"), /pose d'abord le processeur/);
@@ -131,22 +129,16 @@ export const tests = {
     assert.deepEqual(await M(() => [window.AsmPc.machine.etat.palierBoitier, window.AsmPc.jeu.boitiers, window.AsmPc.jeu.credits]), [2, [2], 4125 - 700 - 400 - 500 - 450 - 300 + 25 + 50 + 50]);   // les achats, la revente du boîtier beige, les primes « allumée » et « moniteur »
   },
 
-  "à la souris : monter toute la machine en cliquant la scène et en tapant R, le refus d'une pièce mal tournée, le bouton rouge du boîtier, la disquette, l'écran ; la boutique par ses cartes": async ({ page, base }) => {
+  "à la souris : monter toute la machine en cliquant la scène, le bouton rouge du boîtier, la disquette, l'écran ; la boutique par ses cartes": async ({ page, base }) => {
     await ouvrir(page, base); const M = (f, a) => page.evaluate(f, a);
     // cliquer un objet de la scène : la machine dit où il est à l'écran
     // chaque clic note ce que le rayon voit à cet endroit : la raison d'un échec se lit dans le message
     const trace = [];
     const cliquer = async (nom) => { await camStable(page); const c = await M((n) => { const m = window.AsmPc.machine, c = m.cible(n); if (!c) return null; const t = m.toucher({ clientX: c.x, clientY: c.y }); return { ...c, sous: t ? `${t.u.role}:${t.u.piece || t.u.id || t.u.disquette || ""}` : "rien", cam: m.camera.position.toArray().map((v) => +v.toFixed(1)) }; }, nom); assert.ok(c, `pas de cible ${nom}`); trace.push(`${nom} → ${c.sous} (caméra ${c.cam})`); await page.mouse.click(c.x, c.y); };
     const attendreEtat = (f, arg, msg) => page.waitForFunction(f, arg, { timeout: 15000 }).catch(() => { throw new Error(`${msg} · derniers clics : ${trace.slice(-3).join(" ; ")} `); });
-    // le processeur : pris à la souris, posé mal tourné (refus), tourné avec R, posé
+    // le processeur : pris à la souris, le fantôme vert sur le support, posé d'un clic
     await cliquer("cpu:0"); await attendreEtat(() => window.AsmPc.machine.selection === "cpu:0", null, "le clic sur le processeur ne l'a pas pris");
-    assert.equal(await M(() => window.AsmPc.machine.guide.mat.color.getHexString()), "e14b4b", "le fantôme devrait être rouge : mal tourné");
-    await cliquer("support:cpu"); await attendreEtat(() => /point doré/.test(document.getElementById("message").textContent), null, "pas de refus pour le processeur mal tourné");
-    assert.equal(await M(() => window.AsmPc.machine.etat.cpu), null);
-    await page.waitForTimeout(1000);   // la pièce revient de son choc
-    for (let k = 0; k < 2; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
-    assert.equal(await M(() => window.AsmPc.machine.pieces["cpu:0"].rotation), 0);
-    assert.equal(await M(() => window.AsmPc.machine.guide.mat.color.getHexString()), "a7f070", "le fantôme devrait être vert : le détrompeur coïncide");
+    assert.equal(await M(() => window.AsmPc.machine.guide.mat.color.getHexString()), "a7f070", "le fantôme devrait être vert");
     await cliquer("support:cpu"); await attendreEtat(() => window.AsmPc.machine.etat.cpu === "cpu:0", null, "le processeur ne s'est pas posé au clic");
     assert.equal(await M(() => window.AsmPc.machine.guide.fantome), null, "le guide devrait disparaître une fois la pièce posée");
     await page.waitForTimeout(1000);
@@ -154,11 +146,10 @@ export const tests = {
     await cliquer("refroidissement:0"); await attendreEtat(() => window.AsmPc.machine.selection === "refroidissement:0", null, "le radiateur n'a pas été pris");
     await cliquer("cpu:0"); await attendreEtat(() => window.AsmPc.machine.etat.refroidissement === "refroidissement:0", null, "le radiateur ne s'est pas posé sur le processeur");
     await page.waitForTimeout(1000);
-    // les autres pièces : prendre, tourner avec R, poser sur le support
-    for (const [type, tours] of [["ram", 3], ["lecteur", 2], ["ecran", 2], ["clavier", 3], ["alim", 2]]) {
+    // les autres pièces : prendre, poser sur le support
+    for (const type of ["ram", "lecteur", "ecran", "clavier", "alim"]) {
       await cliquer(`${type}:0`); await attendreEtat((t) => window.AsmPc.machine.selection === `${t}:0`, type, `${type} n'a pas été pris au clic`);
       await page.waitForTimeout(500);
-      for (let k = 0; k < tours; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
       await cliquer(`support:${type}`); await attendreEtat((t) => window.AsmPc.machine.etat[t] === `${t}:0`, type, `${type} ne s'est pas posé au clic`);
       await page.waitForTimeout(1100);
     }
@@ -189,7 +180,7 @@ export const tests = {
     await page.waitForFunction(() => { const p = window.AsmPc.machine.pieces["lecteur:1"]; return p && p.groupe.visible && Math.abs(p.groupe.position.y - p.repos.y) < 0.01; }, null, { timeout: 15000 });   // livré par le carton
     await page.click("#boitier"); await page.waitForTimeout(900);
     await cliquer("lecteur:1"); await attendreEtat(() => window.AsmPc.machine.selection === "lecteur:1", null, "le lecteur 256 n'a pas été pris");
-    await page.waitForTimeout(500); for (let k = 0; k < 2; k++) { await page.keyboard.press("r"); await page.waitForTimeout(350); }
+    await page.waitForTimeout(500);
     await cliquer("support:lecteur"); await attendreEtat(() => window.AsmPc.machine.etat.lecteur === "lecteur:1", null, "le lecteur 256 ne s'est pas posé");
     await page.waitForTimeout(1200);
     assert.match(await page.textContent("[data-carte='lecteur:1'] .ruban"), /Montée/); assert.match(await page.textContent("[data-carte='lecteur:0'] .ruban"), /Sur le plateau/);

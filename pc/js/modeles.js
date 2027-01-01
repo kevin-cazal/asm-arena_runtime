@@ -21,6 +21,7 @@ export const CREDITS = [
   ["tasse", "Cup Tea", "Kenney", "CC0", "https://poly.pizza"],
   ["carton", "Cardboard Box Open", "Kenney", "CC0", "https://poly.pizza"],
   ["tournevis", "Screwdriver", "CreativeTrio", "CC0", "https://poly.pizza"],
+  ["prise-vga", "Prise et port VGA, prise et port PS/2, prise et connecteur ATX", "modélisés dans Blender pour l'atelier", "CC0", ""],
 ];
 
 const loader = new GLTFLoader();

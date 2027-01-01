@@ -42,16 +42,17 @@ function ventilateur(r) {
   const moyeu = cylindre(0.12, 0.08, C.plastique, 12); helice.add(moyeu); g.add(helice); g.helice = helice; return g;
 }
 
-// Les types de pièces : le nom du support, où la pièce se pose, où elle attend sur le plateau,
-// le quart de tour de départ (jamais 0 : elle arrive toujours mal tournée), la raison du refus.
+// Les types de pièces : le nom du support, où la pièce se pose, où elle attend sur le plateau.
+// Kevin, 1/1 : plus de rotation ni de détrompeur à aligner (« pain in the neck ») : on clique la
+// pièce, on clique son support, elle se pose. Les repères dorés restent, en décor.
 export const TYPES = {
-  cpu: { support: "Support du processeur", supportDetail: "le triangle doré dans un coin", cible: V(-1.6, 0.19, -0.9), attente: V(-5.4, -0.26, -4.7), rotation: 2, cle: true, raison: "le point doré du processeur n'est pas dans le coin du triangle", etape: "cpu" },
-  refroidissement: { support: "Le processeur", supportDetail: "le refroidissement se pose dessus", cible: V(-1.6, 0.37, -0.9), attente: V(-5.4, -0.26, -3.1), rotation: 1, cle: false, raison: "", etape: "radiateur" },
-  ram: { support: "Fente de la barrette", supportDetail: "l'ergot doré décalé", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -1.0), rotation: 1, cle: true, raison: "l'encoche de la barrette n'est pas en face de l'ergot", etape: "ram" },
-  lecteur: { support: "Connecteur de la nappe", supportDetail: "le creux doré d'un côté", cible: V(2.4, 0.17, 1.3), attente: V(-5.4, -0.26, 2.1), rotation: 2, cle: true, raison: "l'ergot de la nappe n'est pas en face du creux", etape: "lecteur" },
-  ecran: { nom: "Prise de l'écran", detail: "la sortie : ce que la machine affiche", support: "Port de l'écran", supportDetail: "un trapèze : le grand côté vers l'arrière", cible: V(0.2, 0.2, -2.0), attente: V(0.4, -0.22, -3.6), rotation: 2, cle: true, raison: "la prise de l'écran est à l'envers : le grand côté du trapèze va vers l'arrière", etape: "brancher" },
-  clavier: { nom: "Prise du clavier", detail: "l'entrée : ce que tu tapes", support: "Port du clavier", supportDetail: "l'ergot doré", cible: V(-2.6, 0.2, -2.0), attente: V(-2.8, -0.22, -3.6), rotation: 1, cle: true, raison: "l'encoche de la prise du clavier n'est pas en face de l'ergot", etape: "brancher" },
-  alim: { support: "Connecteur d'alimentation", supportDetail: "le loquet doré d'un côté", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.5), rotation: 2, cle: true, raison: "le clip de la prise d'alimentation n'est pas du côté du loquet", etape: "brancher" },
+  cpu: { support: "Support du processeur", supportDetail: "le carré creux sur la carte", cible: V(-1.6, 0.19, -0.9), attente: V(-5.4, -0.26, -4.7), rotation: 0, cle: false, raison: "", etape: "cpu" },
+  refroidissement: { support: "Le processeur", supportDetail: "le refroidissement se pose dessus", cible: V(-1.6, 0.37, -0.9), attente: V(-5.4, -0.26, -3.1), rotation: 0, cle: false, raison: "", etape: "radiateur" },
+  ram: { support: "Fente de la barrette", supportDetail: "la longue fente noire", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -1.0), rotation: 0, cle: false, raison: "", etape: "ram" },
+  lecteur: { support: "Connecteur de la nappe", supportDetail: "la rangée de broches à côté de la baie", cible: V(2.4, 0.17, 1.3), attente: V(-5.4, -0.26, 2.1), rotation: 0, cle: false, raison: "", etape: "lecteur" },
+  ecran: { nom: "Prise de l'écran", detail: "la sortie : ce que la machine affiche", support: "Port de l'écran", supportDetail: "le port VGA bleu", cible: V(0.2, 0.2, -2.0), attente: V(0.4, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
+  clavier: { nom: "Prise du clavier", detail: "l'entrée : ce que tu tapes", support: "Port du clavier", supportDetail: "le port PS/2 violet", cible: V(-2.6, 0.2, -2.0), attente: V(-2.8, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
+  alim: { support: "Connecteur d'alimentation", supportDetail: "le connecteur ATX blanc à 24 broches", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.5), rotation: 0, cle: false, raison: "", etape: "brancher" },
 };
 // Ce qu'il faut pour que la machine soit montée.
 export const MONTAGE = ["cpu", "refroidissement", "ram", "lecteur", "ecran", "clavier", "alim"];
@@ -228,12 +229,14 @@ export class Machine3D {
     for (let i = 0; i < 6; i++) { const t = boite(1.6, 0.04, 0.03, C.noir); t.position.set(2.05, 0.2 + i * 0.17, -0.71); g.add(t); }
     const e = plaque(1.1, 0.6, `${CATALOGUE.alim.paliers[k].fournit} W`, ACCENT[k]); e.position.set(2.05, 1.21, 0.6);
     const prisemur = boite(0.5, 0.3, 0.1, C.noir); prisemur.position.set(2.05, 0.45, -0.72);
-    const corps = boite(1.02, 0.34, 0.42, "#e8e4d8"); corps.position.y = 0.17; const clip = boite(0.3, 0.38, 0.08, C.or); clip.position.set(0, 0.19, 0.25);
+    const modelePrise = this.instance("prise-atx");
+    const corps = modelePrise || boite(1.02, 0.34, 0.42, "#e8e4d8"); if (!modelePrise) corps.position.y = 0.17;
+    const clip = modelePrise ? new THREE.Group() : boite(0.3, 0.38, 0.08, C.or); clip.position.set(0, 0.19, 0.25);
     const FILS = ["#ffd21f", "#e14b4b", "#1b1d26", "#ff8c1a", "#1b1d26", "#e14b4b", "#ffd21f", "#1b1d26", "#8b5cf6", "#1b1d26", "#e14b4b", "#3d8bff"];
     for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) {
-      const x = -0.41 + i * 0.075, z = -0.1 + r * 0.2;
-      const trou = boite(0.05, 0.02, 0.05, C.noir); trou.position.set(x, 0.345, z); g.add(trou);
-      const courbe = new THREE.CatmullRomCurve3([V(x, 0.36, z), V(x + 0.3, 0.42, z * 0.6), V(1.1, 0.3 + r * 0.06, 0)]);
+      const x = -0.41 + i * 0.075, z = -0.1 + r * 0.2, haut = modelePrise ? 0.58 : 0.36;
+      if (!modelePrise) { const trou = boite(0.05, 0.02, 0.05, C.noir); trou.position.set(x, 0.345, z); g.add(trou); }
+      const courbe = new THREE.CatmullRomCurve3([V(x, haut, z), V(x + 0.3, haut + 0.06, z * 0.6), V(1.1, 0.3 + r * 0.06, 0)]);
       const fil = new THREE.Mesh(new THREE.TubeGeometry(courbe, 10, 0.016, 6, false), mat(FILS[i], { roughness: 0.7 })); g.add(fil);
     }
     g.add(bloc, e, prisemur, corps, clip); return g;
@@ -255,9 +258,9 @@ export class Machine3D {
     }
     return g;
   }
-  // La prise VGA : la coque bleue en trapèze et ses 15 broches, le capot gris, deux vis moletées.
+  // La prise VGA : le modèle (Blender) quand il est chargé, sinon la coque bleue en trapèze et ses 15 broches, le capot gris, deux vis moletées.
   priseEcran() {
-    const g = new THREE.Group();
+    const g = new THREE.Group(); const m = this.instance("prise-vga"); if (m) { g.add(m); return g; }
     const corps = new THREE.Mesh(trapeze(0.72, 0.54, 0.28, 0.22), mat(C.ecran)); corps.castShadow = true; g.add(corps);
     for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) { const b = cylindre(0.014, 0.1, C.or, 6); b.position.set(-0.24 + i * 0.12 + (r - 1) * 0.03, -0.05, -0.08 + r * 0.08); g.add(b); }
     const capot = boite(1.0, 0.34, 0.52, "#5a5f6e", { roughness: 0.7 }); capot.position.set(0, 0.39, 0); g.add(capot);
@@ -265,9 +268,9 @@ export class Machine3D {
     for (const x of [-0.6, 0.6]) { const vis = cylindre(0.07, 0.36, "#9aa5c1", 12); vis.position.set(x, 0.3, 0); const tete = cylindre(0.09, 0.06, "#c2c3c7", 8); tete.position.set(x, 0.5, 0); g.add(vis, tete); }
     return g;
   }
-  // La prise PS/2 : une bague métal, six broches, la clé plastique (le détrompeur), le corps violet.
+  // La prise PS/2 : le modèle quand il est chargé, sinon une bague métal, six broches, la clé plastique, le corps violet.
   priseClavier() {
-    const g = new THREE.Group();
+    const g = new THREE.Group(); const m = this.instance("prise-ps2"); if (m) { g.add(m); return g; }
     const bagueP = cylindre(0.2, 0.22, "#b8bcc8", 32); bagueP.material.metalness = 0.6; bagueP.material.roughness = 0.35; bagueP.position.y = 0.11; g.add(bagueP);
     const fondP = cylindre(0.17, 0.02, C.clavier, 32); fondP.position.y = 0.0; g.add(fondP);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; const b = cylindre(0.014, 0.12, C.or, 6); b.position.set(Math.cos(a) * 0.13, -0.06, Math.sin(a) * 0.13); g.add(b); }
@@ -422,15 +425,8 @@ export class Machine3D {
     this.montrerGuide(p); this.cadrer(p);
     this.sur({ type: "selection", piece: p.type, palier: p.palier, rotation: p.rotation, cle: TYPES[p.type].cle });
   }
-  // Un quart de tour, toujours dans le même sens (l'angle s'accumule : pas de retour en arrière).
-  tourner() {
-    const p = this.selection && this.pieces[this.selection]; if (!p || p.posee) return;
-    p.rotation = (p.rotation + 1) % 4; const depart = p.angle, cible = depart + Math.PI / 2; p.angle = cible;
-    const g = p.groupe, t0 = performance.now(), cab = this.cables[p.type];
-    this.anims.push(() => { const k = Math.min(1, (performance.now() - t0) / 260); g.rotation.y = depart + (cible - depart) * facile(k); if (cab) this.majCable(cab); return k < 1; });
-    this.majGuide(p);
-    this.sur({ type: "rotation", piece: p.type, rotation: p.rotation, cle: TYPES[p.type].cle });
-  }
+  // Plus de rotation (Kevin, 1/1) : la pièce s'oriente seule en se posant.
+  tourner() { /* rien */ }
   // Poser la pièce choisie sur le support de son type. Une pièce du même type déjà montée
   // retourne au plateau (le remplacement) ; le refroidissement suit le processeur qu'on retire.
   poser(type) {
@@ -439,15 +435,7 @@ export class Machine3D {
     if (p.type !== type) { this.sur({ type: "refus", piece: type, raison: `${p.groupe.userData.nom} ne va pas là (${TYPES[type].support.toLowerCase()})` }); return; }
     if (this.verrou) { this.sur({ type: "refus", piece: type, raison: "éteins la machine avant de toucher aux pièces" }); return; }
     if (type === "refroidissement" && !this.etat.cpu) { this.sur({ type: "refus", piece: type, raison: "pose d'abord le processeur" }); return; }
-    const d = TYPES[type], cible = this.cibleDe(p), cab = this.cables[type];
-    if (d.cle && p.rotation !== 0) {
-      // le détrompeur bloque : la pièce vient au-dessus, cogne, tremble, revient
-      const g = p.groupe, dep = g.position.clone(), haut = cible.clone().add(V(0, 0.9, 0)), t0 = performance.now();
-      this.anims.push(() => { const k = Math.min(1, (performance.now() - t0) / 900); const e = k < 0.4 ? facile(k / 0.4) : 1; g.position.lerpVectors(dep, haut, e); if (k > 0.4 && k < 0.75) g.position.x += Math.sin(k * 90) * 0.04; if (k > 0.75) g.position.lerpVectors(haut, dep, (k - 0.75) / 0.25); if (cab) this.majCable(cab); return k < 1; });
-      setTimeout(() => this.secouer(0.5), 380);
-      this.sur({ type: "refus", piece: type, raison: d.raison });
-      return;
-    }
+    const cible = this.cibleDe(p), cab = this.cables[type];
     this.cacherGuide();
     const remplacee = this.etat[type] ? this.pieces[this.etat[type]] : null;
     if (remplacee) this.demonter(remplacee.id);
@@ -671,7 +659,16 @@ export class Machine3D {
     poser(clavier, 1.2, -0.3, 5.6, meilleur, "clavier"); this.scene.remove(this.clavierProvisoire); this.cliquables = this.cliquables.filter((c) => c !== this.clavierProvisoire); clavier.traverse((o) => { o.userData = { role: "clavier", nom: "Le clavier", detail: "ce que tu tapes va dans la mémoire, case 1792" }; }); clavier.userData.nom = "clavier"; this.cliquables.push(clavier);
     // le processeur, la barrette et le lecteur : les modèles entrent dans les pièces
     cpu.children[0].rotation.x = -Math.PI / 2; cpu.updateMatrixWorld(true); const bc = new THREE.Box3().setFromObject(cpu); cpu.children[0].position.y -= bc.min.y;
-    this.modeles = { cpu, ram, lecteur }; this.rhabiller();
+    const [priseVga, portVga, prisePs2, portPs2, priseAtx, portAtx] = await Promise.all(["prise-vga", "port-vga", "prise-ps2", "port-ps2", "prise-atx", "port-atx"].map((n) => modele(n, { taille: { "prise-vga": 1.2, "port-vga": 1.4, "prise-ps2": 1.25, "port-ps2": 0.64, "prise-atx": 1.02, "port-atx": 1.1 }[n] })));
+    this.modeles = { cpu, ram, lecteur, "prise-vga": priseVga, "prise-ps2": prisePs2, "prise-atx": priseAtx };
+    // les ports du fond : le modèle prend la place du port dessiné (même position, même rôle)
+    for (const [type, porteur] of [["ecran", portVga], ["clavier", portPs2], ["alim", portAtx]]) {
+      const ancien = this.supports[type][0], m = this.instance(porteur === portVga ? "port-vga" : porteur === portPs2 ? "port-ps2" : "port-atx") || porteur.clone(true);
+      this.modeles[type === "ecran" ? "port-vga" : type === "clavier" ? "port-ps2" : "port-atx"] = porteur;
+      m.position.set(ancien.position.x, 0.06, ancien.position.z); m.traverse((o) => { o.userData = { role: "support", piece: type, nom: TYPES[type].support, detail: TYPES[type].supportDetail }; });
+      this.scene.remove(ancien); this.cliquables = this.cliquables.filter((c) => c !== ancien); this.scene.add(m); this.cliquables.push(m); this.supports[type][0] = m;
+    }
+    this.rhabiller();
     // le décor
     const [chaise, lampe, etagere, fenetre, tableau, plante, tasse, tournevis, boiteDisquettes, carton] = await Promise.all([modele("chaise", { taille: 22 }), modele("lampe", { taille: 9, rotation: 1 }), modele("etagere", { taille: 32 }), modele("fenetre", { taille: 30 }), modele("tableau", { taille: 18 }), modele("plante", { taille: 10 }), modele("tasse", { taille: 2.0 }), modele("tournevis", { taille: 4.0 }), modele("boite-disquettes", { taille: 3.4 }), modele("carton", { taille: 8 })]);
     poser(chaise, 17, SALLE.sol, 20, 2.8, "chaise"); poser(lampe, -8.6, -0.3, -9.2, 0, "lampe"); poser(etagere, 17.0, SALLE.sol, SALLE.murFond + 3.4, 0, "etagere"); poser(fenetre, SALLE.murGauche + 0.9, 4, -4, Math.PI / 2, "fenetre");
@@ -686,7 +683,7 @@ export class Machine3D {
   // Les pièces déjà là se refont avec les modèles (même état, mêmes positions).
   rhabiller() {
     for (const p of Object.values(this.pieces)) {
-      if (!["cpu", "ram", "lecteur"].includes(p.type)) continue;
+      if (!["cpu", "ram", "lecteur", "ecran", "clavier", "alim"].includes(p.type)) continue;
       const contenu = this.groupe(p.type, p.palier), g = new THREE.Group(); const b0 = new THREE.Box3().setFromObject(contenu), centre = b0.getCenter(new THREE.Vector3()); centre.y = 0; contenu.position.sub(centre); g.add(contenu);
       p.centre = centre; g.position.copy(p.posee ? this.cibleDe(p) : p.groupe.position); g.rotation.copy(p.groupe.rotation); g.userData = p.groupe.userData; g.traverse((o) => { o.userData.piece = p.type; o.userData.id = p.id; });
       this.scene.remove(p.groupe); this.cliquables = this.cliquables.filter((c) => c !== p.groupe); this.scene.add(g); this.cliquables.push(g);
@@ -752,7 +749,7 @@ export class Machine3D {
     fantome.position.copy(cible).add(V(0, 0.35, 0)); fantome.rotation.y = p.angle; fantome.renderOrder = 6; this.scene.add(fantome);
     this.guide = { halo, fantome, type: p.type, mat: matF }; this.majGuide(p);
   }
-  majGuide(p) { if (!this.guide.fantome) return; const ok = !TYPES[p.type].cle || p.rotation === 0; this.guide.mat.color.set(ok ? "#a7f070" : "#e14b4b"); this.guide.halo.material.color.set(ok ? "#a7f070" : C.or); const f = this.guide.fantome, dep = f.rotation.y, cible = p.angle, t0 = performance.now(); this.anims.push(() => { const k = Math.min(1, (performance.now() - t0) / 260); f.rotation.y = dep + (cible - dep) * facile(k); return k < 1; }); }
+  majGuide(p) { if (!this.guide.fantome) return; this.guide.mat.color.set("#a7f070"); this.guide.halo.material.color.set("#a7f070"); this.guide.fantome.rotation.y = p.angle; }
   cacherGuide() { if (this.guide.halo) this.scene.remove(this.guide.halo); if (this.guide.fantome) this.scene.remove(this.guide.fantome); this.guide = { halo: null, fantome: null, type: null }; }
 
   // ─── La caméra : les vues, le cadrage, les bornes, la qualité ────────────

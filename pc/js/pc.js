@@ -107,8 +107,7 @@ function surMachine(evt) {
   if (evt.type === "choc") { if (evt.quoi === "boitier") sons.souffle(); else if (evt.quoi === "carton") sons.bruit(0.08, 500, 0.35, 1); else sons.enclenche(); }
   if (evt.type === "modeles") { for (const t of ["cpu", "ram", "lecteur"]) CATALOGUE[t].paliers.forEach((_, k) => { delete machine.vignettes[`${t}:${k}`]; delete vignettes[`${t}:${k}`]; }); preparerVignettes(); etapesAuMur(); }
   if (evt.type === "qualite") toast(`Machine lente (${Math.round(evt.ips)} images/s) : le bloom et les ombres sont coupés.`, "info", 4000);
-  if (evt.type === "selection") message(evt.cle ? `${nomType(evt.piece)} en main. Tourne (R) jusqu'à ce que le détrompeur soit en face, puis clique ${TYPES[evt.piece].support.toLowerCase()}.` : `${nomType(evt.piece)} en main. Clique le processeur : il se pose dans n'importe quel sens.`);
-  if (evt.type === "rotation") message(evt.cle ? `${nomType(evt.piece)} : ${evt.rotation === 0 ? "le détrompeur est en face, clique " + TYPES[evt.piece].support.toLowerCase() : "pas encore en face, tourne encore"}.` : `${nomType(evt.piece)} : pas de détrompeur, clique le processeur.`);
+  if (evt.type === "selection") message(`${nomType(evt.piece)} en main. Clique ${evt.piece === "refroidissement" ? "le processeur" : TYPES[evt.piece].support.toLowerCase()} : la pièce s'y pose.`);
   if (evt.type === "refus") { message(`Ça ne rentre pas : ${evt.raison}.`, true); toast(`Ça ne rentre pas : ${evt.raison}.`, "erreur", 2600); sons.refus(); }
   if (evt.type === "pose") {
     const e = machine.etat;
@@ -281,13 +280,11 @@ function demarrer() {
 }
 function boutonAllumer() { const b = $("allumer"); b.textContent = allume ? "Éteindre" : "Allumer"; iconifier(b, "alimentation", b.textContent); b.classList.toggle("primaire", !allume); }
 $("allumer").addEventListener("click", basculer); boutonAllumer();
-iconifier($("tourner"), "tourner", "Tourner la pièce (R)"); $("tourner").addEventListener("click", () => machine.tourner());
 iconifier($("ejecter"), "ejecter", "Éjecter la disquette"); $("ejecter").addEventListener("click", () => machine.ejecter());
 $("boitier").addEventListener("click", () => { if (machine.etat.boitier) machine.retirerBoitier(); else machine.remettreBoitier(); });
 iconifier($("t-etabli"), "etabli", "Voir l'établi"); $("t-etabli").addEventListener("click", () => { cacherTerminal(); machine.revenir(); });
 iconifier($("t-reset"), "reinitialiser", "Redémarrer"); $("t-reset").addEventListener("click", () => { redemarrer(); term.focus(); });   // le clavier reste au terminal
 iconifier($("t-eteindre"), "alimentation", "Éteindre"); $("t-eteindre").addEventListener("click", eteindre);
-document.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "r" && !e.target.closest("#terminal") && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") machine.tourner(); });
 iconifier($("vue-etabli"), "etabli", "Vue : l'établi"); $("vue-etabli").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir(); } else machine.vue("etabli"); });
 iconifier($("vue-carte"), "carte", "Vue : la carte mère"); $("vue-carte").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir().then(() => machine.vue("carte")); } else machine.vue("carte"); });
 iconifier($("vue-ecran"), "ecran", "Vue : l'écran"); $("vue-ecran").addEventListener("click", () => { if (allume) machine.zoomerEcran().then(montrerTerminal); else message("L'écran est éteint : allume la machine (le bouton rouge).", true); });

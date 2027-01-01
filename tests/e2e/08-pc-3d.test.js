@@ -56,19 +56,25 @@ export const tests = {
     for (const s of liste) { assert.ok(s.b.min[0] > -26.3 && s.b.max[0] < 26.3 && s.b.min[2] > -22.3 && s.b.max[2] < 30.3 && s.b.min[1] > SOL - 0.2 && s.b.max[1] < 35.2, `${s.nom} sort de la pièce : ${JSON.stringify(s.b)}`); }
     // des tailles plausibles (un modèle mal mis à l'échelle est minuscule ou géant)
     for (const s of liste.filter((x) => x.type === "decor")) { const t = taille(s.b); assert.ok(Math.max(...t) > 0.4 && Math.max(...t) < 40, `${s.nom} a une taille étrange : ${t.map((v) => v.toFixed(2))}`); }
-    assert.deepEqual((await page.evaluate(() => Object.keys(window.AsmPc.machine.modeles))).sort(), ["carton", "cpu", "lecteur", "ram"]);
+    assert.deepEqual((await page.evaluate(() => Object.keys(window.AsmPc.machine.modeles))).sort(), ["carton", "cpu", "lecteur", "port-atx", "port-ps2", "port-vga", "prise-atx", "prise-ps2", "prise-vga", "ram"]);
   },
-  "3D · le plateau : chaque pièce, dans ses quatre rotations, ne touche ni ses voisines ni le bord du plateau": async ({ page, base }) => {
+  "3D · le plateau : chaque pièce, telle qu'elle arrive et telle qu'elle revient du montage, ne touche ni ses voisines ni le bord du plateau": async ({ page, base }) => {
     await ouvrir(page, base);
-    const pieces = await page.evaluate(() => Object.values(window.AsmPc.machine.pieces).filter((p) => !p.posee && !["ecran", "clavier"].includes(p.type)).map((p) => p.id));
-    for (const id of pieces) for (let r = 0; r < 4; r++) {
-      await page.evaluate(([id, r]) => { const p = window.AsmPc.machine.pieces[id]; p.groupe.rotation.y = r * Math.PI / 2; p.groupe.updateMatrixWorld(true); }, [id, r]);
-      const liste = (await solides(page)).filter((s) => s.type === "piece");
-      const moi = liste.find((s) => s.nom === id);
-      assert.ok(moi.b.min[0] > -7.3 && moi.b.max[0] < -3.5 && moi.b.min[2] > -5.75 && moi.b.max[2] < 7.75, `${id} tourné ${r} dépasse du plateau : x ${moi.b.min[0].toFixed(2)}..${moi.b.max[0].toFixed(2)}, z ${moi.b.min[2].toFixed(2)}..${moi.b.max[2].toFixed(2)}`);
-      const chocs = collisions(liste).filter((c) => c.includes(id));
-      assert.deepEqual(chocs, [], `${id} tourné ${r} touche une voisine`);
-    }
+    const verifier = async (quand) => {
+      const liste = (await solides(page)).filter((s) => s.type === "piece" && !s.posee);
+      for (const moi of liste) { if (["ecran:0", "clavier:0"].includes(moi.nom)) continue; assert.ok(moi.b.min[0] > -7.3 && moi.b.max[0] < -3.5 && moi.b.min[2] > -5.75 && moi.b.max[2] < 7.75, `${moi.nom} ${quand} dépasse du plateau : x ${moi.b.min[0].toFixed(2)}..${moi.b.max[0].toFixed(2)}, z ${moi.b.min[2].toFixed(2)}..${moi.b.max[2].toFixed(2)}`); }
+      assert.deepEqual(collisions(liste), [], `des pièces du plateau se touchent ${quand}`);
+    };
+    await verifier("au départ");
+    // montées puis remplacées par un palier supérieur, les pièces de départ reviennent à leur place
+    await page.evaluate(() => { window.AsmPc.machine.monterTout(); window.AsmPc.jeu.credits = 9000; });
+    const calme = () => page.waitForFunction(() => !window.AsmPc.machine.anims.length, null, { timeout: 15000 });
+    const remplacer = async (t) => { assert.equal(await page.evaluate((t) => window.AsmPc.acheter(t, 2), t), true, `achat de ${t} refusé`); await page.waitForFunction((t) => { const p = window.AsmPc.machine.pieces[`${t}:2`]; return p && p.groupe.visible && Math.abs(p.groupe.position.y - p.repos.y) < 0.01; }, t, { timeout: 15000 }); await page.evaluate((t) => { window.AsmPc.machine.prendre(`${t}:2`); window.AsmPc.machine.poser(t); }, t); await calme(); };
+    for (const t of ["ram", "lecteur", "alim", "cpu"]) await remplacer(t);
+    // le radiateur de départ est redescendu avec l'ancien processeur : on le remet, puis on le remplace à son tour
+    await page.evaluate(() => { window.AsmPc.machine.prendre("refroidissement:0"); window.AsmPc.machine.poser("refroidissement"); }); await calme();
+    await remplacer("refroidissement");
+    await verifier("après les remplacements");
   },
   "3D · montée : chaque pièce est sur la carte sans la traverser, les pièces ne se touchent pas, le boîtier contient la machine et ne touche ni clavier, ni écran, ni disquettes, ni plateau": async ({ page, base }) => {
     await ouvrir(page, base);
