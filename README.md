@@ -176,8 +176,8 @@ fond sont placés pour rester visibles depuis la caméra de départ. Une pièce 
 pièce montée du même type quand on clique celle-ci (elle cache son support).
 `machine.cible(nom)` donne la position à l'écran d'une pièce, d'un support, d'un bouton, de l'écran
 ou d'une disquette : le scénario « à la souris » de `tests/e2e/07-pc.test.js` monte toute la
-machine en cliquant la scène et en tapant R, allume par le bouton rouge, insère la disquette au
-clic, et achète par les cartes de la boutique.
+machine en cliquant la scène ou en glissant une pièce, allume par le bouton rouge, insère la
+disquette au clic, redémarre par le petit bouton, et achète par les cartes de la boutique.
 
 L'immersion (Kevin, 31/12, page « PC Immersion », tout en A sauf la souris) :
 - De vrais modèles libres (`pc/modeles/*.glb`, crédits dans `pc/modeles/CREDITS.md` et le bouton
@@ -233,6 +233,37 @@ L'immersion (Kevin, 31/12, page « PC Immersion », tout en A sauf la souris) :
   du processeur passé 70 degrés (`pc.chaleurOndes`), carte de la boutique qui s'envole vers la
   scène puis carton qui tombe, s'ouvre et libère la pièce (`machine.livrer`), pièce du plateau qui
   se soulève sous le pointeur.
+
+L'expérience à la souris et au clavier (Kevin, 1/1/2027 : « test the runtime as a human would » ;
+page « PC Expérience », tout en A) :
+- Les deux gestes marchent : clic sur la pièce puis clic sur son support, ou glisser la pièce du
+  plateau jusqu'au support bouton enfoncé (`pointerdown` en capture coupe OrbitControls quand le
+  geste part d'une pièce ; relâchée sur sa cible elle se pose, sur un autre support le refus dit
+  lequel, ailleurs elle reste en main). L'orbite part du décor ou du vide. Échap, le clic droit, un
+  clic hors cible ou un clic sur la pièce tenue la reposent (`machine.reposer()`), et une pièce en
+  main ne déclenche rien d'autre (ni l'écran, ni les disquettes, ni les boutons). L'amortissement
+  de l'orbite est court (0,15) : la scène s'arrête avec la souris.
+- La barre garde la consigne (ce qu'il y a à faire, 70 caractères au plus, une ligne, le texte
+  complet au survol) ; les refus et les confirmations passent en toast de 3 s (`passager`). Les mots
+  des messages sont sur les boutons : « Allumer » / « Éteindre », les vues « Établi · Carte · Écran »
+  (la vue en cours marquée), et sur l'écran « Établi », « Redémarrer », « Éteindre ». Le bouton des
+  crédits des modèles est dans le coin de la scène.
+- Un mot par chose : la pièce s'appelle par son palier (« Processeur 300 », « Radiateur »,
+  « Watercooling ») ; « refroidissement » ne nomme plus que le rayon de la boutique.
+- Redémarrer depuis l'établi (le petit bouton de la façade) plonge sur l'écran comme Allumer ; la
+  disquette OS insérée dit de redémarrer ; une touche pendant le BIOS arrêté réaffiche sa ligne et
+  joue le refus. Les boutons de la façade sortent de 1,5 cm : cliquables sous tous les angles.
+- La boutique vend machine allumée (la pièce attend sur le plateau) ; seule la pose demande la
+  machine éteinte. Le message d'achat dit le geste (« clique-le, puis l'ancien lecteur ») ou
+  d'éteindre si elle tourne.
+- Avant l'allumage le panneau de la mémoire dit « La mémoire de la machine s'affiche ici quand elle
+  tourne. » ; à l'allumage la grille apparaît et l'onglet passe devant. Le terminal prend la hauteur
+  du panneau (police calculée sur la cellule mesurée par xterm, interligne 1,0).
+- Le chargement : textures ambientCG réduites à 512 px, sans carte de relief sur le tapis (20 Mo →
+  5,5 Mo pour la page entière) ; un bandeau « Chargement du décor… n/N » en bas de la scène
+  (`THREE.DefaultLoadingManager`) jusqu'au dernier fichier. Une favicon (SVG en ligne).
+- Limite connue, gardée telle quelle (carte k01) : le montage se fait à la souris ; Tab atteint les
+  boutons et les onglets, pas la scène 3D.
 
 ## Les tests
 

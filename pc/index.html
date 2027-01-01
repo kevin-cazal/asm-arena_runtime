@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monter le PC</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='14' height='14' rx='2' fill='%231f6b3a'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%23ffcd75'/%3E%3Cpath d='M9 2v3M12 2v3M15 2v3M9 19v3M12 19v3M15 19v3M2 9h3M2 12h3M2 15h3M19 9h3M19 12h3M19 15h3' stroke='%239aa5c1' stroke-width='1.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../css/style.css">
 <link rel="stylesheet" href="../css/juice.css">
 <link rel="stylesheet" href="../vendor/xterm/xterm.css">
@@ -17,21 +18,21 @@
   <span class="titre">Monter le PC</span>
   <button id="ejecter" type="button">Éjecter la disquette</button>
   <button id="boitier" type="button" hidden>Retirer le boîtier</button>
-  <span class="groupe-vues"><button id="vue-etabli" type="button">Vue : l'établi</button><button id="vue-carte" type="button">Vue : la carte mère</button><button id="vue-ecran" type="button">Vue : l'écran</button></span>
+  <span class="groupe-vues" role="group" aria-label="La vue"><button id="vue-etabli" type="button">Établi</button><button id="vue-carte" type="button">Carte</button><button id="vue-ecran" type="button">Écran</button></span>
   <button id="muet" type="button">Son</button>
   <button id="allumer" type="button" class="primaire">Allumer</button>
   <span class="hud" title="crédits · vitesse du processeur · température"><span class="hud-item"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a3 3 0 1 0 0 5"/></svg><b id="hud-credits">0</b></span><span class="hud-item" id="hud-vitesse">300 c/s</span><span class="hud-item" id="hud-temp">0 °</span></span>
-  <button id="credits-bouton" type="button" class="discret">Crédits</button>
-  <span id="message" class="message-pc">Une carte mère vide. Clique le processeur sur le plateau, puis clique son support.</span>
+  <span id="message" class="message-pc" title="Clique le processeur sur le plateau, puis clique son support.">Clique le processeur sur le plateau, puis clique son support.</span>
 </header>
 <div id="dock"></div>
 <main id="contenus">
   <section class="panneau grand" id="panneau-machine">
     <canvas id="scene3d"></canvas>
     <div id="infobulle" class="infobulle" hidden><b></b><span></span></div>
+    <div id="chargement" class="chargement" hidden><span>Chargement du décor…</span><i></i></div>
     <div id="terminal" class="terminal" hidden>
       <div class="terminal-boutons">
-        <button id="t-etabli" type="button">Voir l'établi</button>
+        <button id="t-etabli" type="button">Établi</button>
         <button id="t-reset" type="button">Redémarrer</button>
         <button id="t-eteindre" type="button">Éteindre</button>
       </div>
@@ -41,8 +42,10 @@
       <canvas id="ecran-texte" width="320" height="200"></canvas>
       <canvas id="ecran-tuiles" width="256" height="192"></canvas>
     </div>
+    <button id="credits-bouton" type="button" class="discret credits-coin">Crédits des modèles</button>
   </section>
   <section class="panneau arene grand" id="panneau-memoire">
+    <p class="memoire-vide">La mémoire de la machine s'affiche ici quand elle tourne.</p>
     <canvas id="grille" width="960" height="480" aria-label="La mémoire, 128 cases par ligne"></canvas>
     <div id="bandeau"></div><div id="etats" class="etats"></div>
   </section>
@@ -52,7 +55,7 @@
       <div class="jauge"><span class="etiq">Énergie <span id="b-energie">0 W / 120 W</span></span><div class="barre-jauge"><div id="b-energie-barre"></div></div></div>
       <div class="jauge"><span class="etiq">Température <span id="b-temp">0 °</span></span><div class="barre-jauge"><div id="b-temp-barre"></div></div></div>
     </header>
-    <p class="boutique-note">Chaque objectif atteint dans la machine rapporte des crédits. Une pièce achetée est livrée sur le plateau : éteins la machine, monte-la à la place de l'ancienne, qui retourne au plateau. La reprise d'une pièce rend la moitié de son prix. Le bloc d'alimentation doit fournir l'énergie de toutes les pièces, sinon le BIOS s'arrête ; un processeur qui chauffe plus que son refroidissement n'absorbe ralentit.</p>
+    <p class="boutique-note">Chaque objectif atteint dans la machine rapporte des crédits. Une pièce achetée est livrée sur le plateau ; machine éteinte, clique-la puis clique l'ancienne, qui retourne au plateau. La reprise d'une pièce rend la moitié de son prix. Le bloc d'alimentation doit fournir l'énergie de toutes les pièces, sinon le BIOS s'arrête ; un processeur qui chauffe plus que son refroidissement n'absorbe ralentit.</p>
     <div id="b-rayons" class="rayons"></div>
   </section>
   <section class="panneau" id="panneau-aide">

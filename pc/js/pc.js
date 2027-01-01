@@ -4,7 +4,10 @@
 // boîtier se pose seul, des infobulles, des icônes. Puis la page « PC Boutique et pièces » (tout
 // en A) : des pièces de départ bridées, des crédits gagnés à chaque objectif atteint dans la
 // machine, une boutique à trois paliers par pièce, la revente à moitié prix, le budget d'énergie
-// du bloc d'alimentation (le BIOS refuse), la chaleur qui ralentit le processeur.
+// du bloc d'alimentation (le BIOS refuse), la chaleur qui ralentit le processeur. Kevin, 1/1, page
+// « PC Expérience » (tout en A) : la barre garde la consigne et le passager part en toast, des
+// messages courts, les mots sur les boutons, l'achat machine allumée, la mémoire qui dit qu'elle
+// attend l'allumage, le terminal à la hauteur du panneau, redémarrer qui plonge sur l'écran.
 import { Arena, LIBRE } from "../../js/vm.js";
 import { Ecran } from "../../js/ecran.js";
 import { Spectacle } from "../../js/spectacle.js";
@@ -25,7 +28,10 @@ const CLE_ETAT = "pc.etat";
 let arena = null, allume = false, bloque = false, derniereImage = 0;
 // Le jeu : les crédits, les primes déjà touchées, les boîtiers possédés, la température.
 const jeu = { credits: 0, primes: [], boitiers: [0], temperature: 0 };
-const message = (t, alerte = false) => { $("message").textContent = t; $("message").classList.toggle("alerte", alerte); };
+// La barre garde la consigne (ce qu'il y a à faire, en 70 caractères au plus : au-delà elle coupe,
+// le texte complet est au survol) ; ce qui passe (un refus, une confirmation) va dans un toast de 3 s.
+const message = (t, alerte = false) => { const m = $("message"); m.textContent = t; m.title = t; m.classList.toggle("alerte", alerte); };
+const passager = (t, type = "info") => toast(t, type, 3000);
 const etapeFaite = (id) => { const li = document.querySelector(`#etapes [data-etape="${id}"]`); if (li) { li.classList.add("fait"); li.classList.remove("courante"); } const suivante = document.querySelector("#etapes li:not(.fait)"); document.querySelectorAll("#etapes li.courante").forEach((l) => l.classList.remove("courante")); if (suivante) suivante.classList.add("courante"); if (window.AsmPc) etapesAuMur(); };
 // Les étapes épinglées sur le tableau de liège de la scène.
 const etapesAuMur = () => machine.etapesMur([...document.querySelectorAll("#etapes li")].map((l) => ({ texte: l.textContent.replace(/\s+/g, " ").trim(), fait: l.classList.contains("fait") })));
@@ -41,7 +47,7 @@ api.addPanel({ id: "machine", component: "machine", title: TITRES.machine });
 api.addPanel({ id: "memoire", component: "memoire", title: TITRES.memoire, position: { referencePanel: "machine", direction: "right" }, initialWidth: Math.round(($("dock").clientWidth || 1200) * 0.34) });
 api.addPanel({ id: "boutique", component: "boutique", title: TITRES.boutique, position: { referencePanel: "memoire", direction: "within" } });
 api.addPanel({ id: "aide", component: "aide", title: TITRES.aide, position: { referencePanel: "memoire", direction: "below" }, initialHeight: Math.round(($("dock").clientHeight || 700) * 0.45) });
-api.getPanel("memoire").api.setActive();
+api.getPanel("memoire").api.setActive(); $("panneau-memoire").classList.add("eteinte");   // avant l'allumage : une phrase à la place de la grille (l01)
 window.AsmPcDisposition = api;
 
 // Le moniteur (donné) et le clavier : le moniteur quand il a la main, sinon la machine (getc).
@@ -51,7 +57,10 @@ const moniteur = new Moniteur(() => arena, (evt) => {
   if (evt.type === "charge") { prime("charge"); machine.clignoterLecteur(); sons.lecteur(); }
   if (evt.type === "tuyau") { etapeFaite("tuyau"); prime("tuyau"); }
 });
-const touche = (code) => { if (!arena) return; if (!moniteur.touche(code)) arena.touche(code); };
+// Le BIOS arrêté (pas de système, ou pas assez d'énergie) répond à chaque touche : le son de refus
+// et sa dernière ligne réaffichée (au plus une fois par 0,8 s), sinon l'élève croit le clavier mort (m05).
+let biosLigne = null, biosRappel = 0;
+const touche = (code) => { if (!arena) return; if (moniteur.touche(code)) return; if (biosLigne) { sons.refus(); if (performance.now() - biosRappel > 800) { biosRappel = performance.now(); moniteur.ecrire(biosLigne); } return; } arena.touche(code); };
 // L'écran texte dessiné hors champ : la texture du moniteur 3D.
 const ecran = new Ecran({ cadre: $("ecran"), texte: $("ecran-texte"), tuiles: $("ecran-tuiles") }, () => arena);
 const machine = new Machine3D($("scene3d"), $("ecran-texte"), surMachine);
@@ -67,7 +76,7 @@ const cyclesParSeconde = () => spec("cpu").cycles * facteurChaleur(jeu.temperatu
 
 // Le terminal : xterm.js, 40 × 25 comme l'écran texte ; il reflète la mémoire de l'écran
 // (cases 0 à 999) à chaque image, et ses touches vont au moniteur ou à la machine.
-const term = new window.Terminal({ cols: LIBRE.TEXTE_COLS, rows: LIBRE.TEXTE_LIGNES, cursorBlink: true, scrollback: 0, fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, monospace", fontSize: 18, lineHeight: 1.1, theme: { background: "#000000", foreground: "#f2f2f2", cursor: "#a7f070", selectionBackground: "#3d8bff66" } });
+const term = new window.Terminal({ cols: LIBRE.TEXTE_COLS, rows: LIBRE.TEXTE_LIGNES, cursorBlink: true, scrollback: 0, fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, monospace", fontSize: 18, lineHeight: 1.0, theme: { background: "#000000", foreground: "#f2f2f2", cursor: "#a7f070", selectionBackground: "#3d8bff66" } });
 let termOuvert = false;   // xterm mesure sa police à l'ouverture : on l'ouvre quand le panneau est visible
 term.onData((data) => { for (let i = 0; i < data.length; i++) { const ch = data[i]; if (ch === "\x1b") { while (i + 1 < data.length && !/[A-Za-z~]/.test(data[i + 1])) i++; i++; continue; } if (ch === "\r") touche(10); else if (ch === "\x7f") touche(8); else if (ch >= " " && ch <= "~") touche(ch.charCodeAt(0)); } });
 const miroir = new Array(LIBRE.TEXTE_COLS * LIBRE.TEXTE_LIGNES).fill(-1); let curseurMiroir = -1;
@@ -81,50 +90,76 @@ function refleter() {
   }
   if (s || arena.curseur !== curseurMiroir) { curseurMiroir = arena.curseur; term.write(s + `\x1b[${Math.floor(arena.curseur / cols) + 1};${(arena.curseur % cols) + 1}H`); }
 }
+// Le terminal prend la hauteur du panneau (l02) : la police se calcule sur la place, avec la hauteur
+// de cellule que xterm a mesurée (sinon ≈ 1,25 × la taille) ; une cellule fait ≈ 0,62 × taille de large.
 function tailleTerminal() {
-  const z = $("xterm"), w = z.clientWidth - 48, h = z.clientHeight - 48; if (w < 100 || h < 100) return;
-  // une cellule fait environ 0,6 × taille en largeur et 1,3 × taille × interligne en hauteur
-  term.options.fontSize = Math.max(10, Math.floor(Math.min(h / (LIBRE.TEXTE_LIGNES * 1.1 * 1.32), w / (LIBRE.TEXTE_COLS * 0.6 * 1.05))));
+  const z = $("xterm"), w = z.clientWidth - 44, h = z.clientHeight - 44; if (w < 100 || h < 100) return;
+  const dims = term._core && term._core._renderService && term._core._renderService.dimensions;
+  const ratio = dims && dims.css && dims.css.cell && dims.css.cell.height > 0 && term.options.fontSize ? dims.css.cell.height / term.options.fontSize : 1.25;
+  const taille = Math.max(10, Math.floor(Math.min(h / (LIBRE.TEXTE_LIGNES * ratio), w / (LIBRE.TEXTE_COLS * 0.62))));
+  if (taille !== term.options.fontSize) { term.options.fontSize = taille; requestAnimationFrame(tailleTerminal); }   // la mesure suit : on vérifie une fois de plus
 }
 new ResizeObserver(tailleTerminal).observe($("xterm"));
 function montrerTerminal() {
   $("terminal").hidden = false;
   if (!termOuvert) { termOuvert = true; term.open($("xterm")); miroir.fill(-1); curseurMiroir = -1; }
-  tailleTerminal(); requestAnimationFrame(() => { $("terminal").classList.add("visible"); term.focus(); });
+  tailleTerminal(); requestAnimationFrame(() => { $("terminal").classList.add("visible"); term.focus(); }); marquerVue("ecran");
 }
-function cacherTerminal() { const t = $("terminal"); t.classList.remove("visible"); setTimeout(() => { if (!t.classList.contains("visible")) t.hidden = true; }, 450); }
+function cacherTerminal() { const t = $("terminal"); t.classList.remove("visible"); setTimeout(() => { if (!t.classList.contains("visible")) t.hidden = true; }, 450); marquerVue("etabli"); }
+// La vue en cours, marquée dans le groupe Établi · Carte · Écran.
+const marquerVue = (nom) => { for (const v of ["etabli", "carte", "ecran"]) $("vue-" + v).classList.toggle("actif", v === nom); };
 
 // L'infobulle : ce que le pointeur survole dans la 3D.
 let pointeur = { x: 0, y: 0 };
 $("scene3d").addEventListener("pointermove", (e) => { pointeur = { x: e.clientX, y: e.clientY }; placerInfobulle(); });
 function placerInfobulle() { const b = $("infobulle"); if (b.hidden) return; const r = $("panneau-machine").getBoundingClientRect(); b.style.left = Math.min(pointeur.x - r.left + 14, r.width - b.offsetWidth - 8) + "px"; b.style.top = Math.min(pointeur.y - r.top + 14, r.height - b.offsetHeight - 8) + "px"; }
 
-const nomType = (t) => TYPES[t].nom || CATALOGUE[t].nom;
-const REUSSITE = { cpu: "Le processeur est en place : il exécutera une instruction par cycle. Pose le radiateur dessus.", refroidissement: "Le refroidissement est posé sur le processeur. Au tour de la barrette.", ram: "La mémoire est en place, vide à l'allumage. Au tour du lecteur.", lecteur: "Le lecteur est branché. Branche l'écran, le clavier et le bloc d'alimentation.", ecran: "L'écran est branché : la machine pourra afficher.", clavier: "Le clavier est branché : la machine pourra lire ce que tu tapes.", alim: "Le bloc d'alimentation est en place, son cordon est au mur." };
+// Le nom d'une pièce : celui de son palier (« Processeur 300 », « Radiateur » ; un mot par chose, t01) ;
+// une prise garde le sien. Les noms courts servent à la liste de ce qui manque.
+const nomPiece = (t, k = 0) => TYPES[t].nom || palier(t, k).nom;
+const COURT = { cpu: "processeur", refroidissement: "radiateur", ram: "barrette", lecteur: "lecteur", ecran: "prise de l'écran", clavier: "prise du clavier", alim: "bloc d'alimentation" };
+const FEMININ = ["ram", "ecran", "clavier"];
+// Après une pose : ce qui est fait, puis le geste suivant (la première pièce qui manque, dans l'ordre du montage).
+const FAIT = { cpu: "Processeur en place.", refroidissement: "Radiateur posé.", ram: "Barrette en place.", lecteur: "Lecteur branché.", ecran: "Écran branché.", clavier: "Clavier branché.", alim: "Alimentation branchée." };
+const PROCHAIN = { cpu: "Pose le processeur dans son support.", refroidissement: "Pose le radiateur sur le processeur.", ram: "Insère la barrette dans sa fente.", lecteur: "Branche la nappe du lecteur." };
+function prochain() {
+  const manque = MONTAGE.filter((t) => !machine.etat[t]);
+  if (!manque.length) return machine.etat.boitierRetire ? "Tout est monté. Remets le boîtier, ou allume la machine." : "Tout est monté : le boîtier se referme. Allume la machine.";
+  if (PROCHAIN[manque[0]]) return PROCHAIN[manque[0]];
+  const noms = { ecran: "l'écran", clavier: "le clavier", alim: "l'alimentation" }, l = manque.filter((t) => noms[t]).map((t) => noms[t]);
+  return `Branche ${l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.at(-1) : l[0]}.`;
+}
 function surMachine(evt) {
   if (evt.type === "survol") { const b = $("infobulle"); b.hidden = !evt.nom; if (evt.nom) { b.querySelector("b").textContent = evt.nom; b.querySelector("span").textContent = evt.detail || ""; placerInfobulle(); } }
   if (evt.type === "selection") sons.clic();
   if (evt.type === "choc") { if (evt.quoi === "boitier") sons.souffle(); else if (evt.quoi === "carton") sons.bruit(0.08, 500, 0.35, 1); else sons.enclenche(); }
   if (evt.type === "modeles") { for (const t of ["cpu", "ram", "lecteur"]) CATALOGUE[t].paliers.forEach((_, k) => { delete machine.vignettes[`${t}:${k}`]; delete vignettes[`${t}:${k}`]; }); preparerVignettes(); etapesAuMur(); }
   if (evt.type === "qualite") toast(`Machine lente (${Math.round(evt.ips)} images/s) : le bloom et les ombres sont coupés.`, "info", 4000);
-  if (evt.type === "selection") message(`${nomType(evt.piece)} en main. Clique ${evt.piece === "refroidissement" ? "le processeur" : TYPES[evt.piece].support.toLowerCase()} : la pièce s'y pose.`);
-  if (evt.type === "refus") { message(`Ça ne rentre pas : ${evt.raison}.`, true); toast(`Ça ne rentre pas : ${evt.raison}.`, "erreur", 2600); sons.refus(); }
+  if (evt.type === "selection") message(`${nomPiece(evt.piece, evt.palier)} en main : clique ${TYPES[evt.piece].supportLe}.`);
+  if (evt.type === "repose") { passager(`${nomPiece(evt.piece, evt.palier)} reposé${FEMININ.includes(evt.piece) ? "e" : ""} sur le plateau.`); message(prochain()); }
+  if (evt.type === "refus") { passager(`Ça ne rentre pas : ${evt.raison}.`, "erreur"); sons.refus(); }
+  if (evt.type === "chargement") { const c = $("chargement"); c.hidden = !!evt.fini; if (!evt.fini) { c.querySelector("span").textContent = `Chargement du décor… ${evt.n}/${evt.total}`; c.querySelector("i").style.width = Math.round((100 * evt.n) / evt.total) + "%"; } }
   if (evt.type === "pose") {
     const e = machine.etat;
     if (TYPES[evt.piece].etape !== "brancher") etapeFaite(TYPES[evt.piece].etape);
     if (e.ecran && e.clavier && e.alim) etapeFaite("brancher");
     if (evt.piece === "lecteur" && evt.palier >= 1) etapeFaite("boutique");
-    const texte = evt.remplacee !== null && evt.remplacee !== undefined ? `${palier(evt.piece, evt.palier).nom} monté à la place de ${palier(evt.piece, evt.remplacee).nom.toLowerCase()}, qui retourne au plateau.` : REUSSITE[evt.piece];
-    message(texte + (machine.montee() && !e.boitier ? " Tout est monté : le boîtier se referme. Allume la machine." : ""));
+    const fait = evt.piece === "refroidissement" ? `${palier(evt.piece, evt.palier).nom} posé.` : FAIT[evt.piece];
+    message(evt.remplacee !== null && evt.remplacee !== undefined ? `${palier(evt.piece, evt.palier).nom} monté${FEMININ.includes(evt.piece) ? "e" : ""} à la place de ${palier(evt.piece, evt.remplacee).nom.toLowerCase()}, qui retourne au plateau.` : `${fait} ${prochain()}`);
     sauver(); dessinerBoutique();
   }
   if (evt.type === "demontage") { sauver(); dessinerBoutique(); }
   if (evt.type === "boitier") { $("boitier").hidden = !machine.montee(); $("boitier").textContent = evt.pose ? "Retirer le boîtier" : "Remettre le boîtier"; iconifier($("boitier"), "boitier", $("boitier").textContent); sauver(); }
-  if (evt.type === "insertion") { message(`Disquette « ${evt.disquette} » insérée.`); if (arena) arena.inserer(DISQUETTES.find((d) => d.nom === evt.disquette)); sons.lecteur(); sauver(); }
-  if (evt.type === "ejection") { message(`Disquette « ${evt.disquette} » éjectée.`); if (arena) arena.retirer(); sauver(); }
+  if (evt.type === "insertion") {
+    const d = DISQUETTES.find((d) => d.nom === evt.disquette); if (arena) arena.inserer(d); sons.lecteur(); sauver();
+    // la disquette OS : le message donne le geste suivant (m03) ; les autres passent en toast
+    if (d.systeme) message(allume ? "Disquette OS insérée. Redémarre : le petit bouton du boîtier." : "Disquette OS insérée. Allume la machine."); else passager(`Disquette « ${evt.disquette} » insérée.`);
+  }
+  if (evt.type === "ejection") { passager(`Disquette « ${evt.disquette} » éjectée.`); if (arena) arena.retirer(); sauver(); }
   if (evt.type === "bouton") { sons.bouton(); basculer(); }
-  if (evt.type === "reset") { if (allume) redemarrer(); else basculer(); }
-  if (evt.type === "ecran") { if (allume) machine.zoomerEcran().then(montrerTerminal); else message("L'écran est éteint : allume la machine (le bouton rouge).", true); }
+  // redémarrer depuis l'établi : la caméra plonge sur l'écran comme à l'allumage (m04)
+  if (evt.type === "reset") { if (allume) { redemarrer(); if (!machine.zoome) machine.zoomerEcran().then(montrerTerminal); } else basculer(); }
+  if (evt.type === "ecran") { if (allume) machine.zoomerEcran().then(montrerTerminal); else passager("L'écran est éteint : allume la machine (le bouton rouge).", "erreur"); }
 }
 
 // ─── Les crédits : une prime à chaque objectif atteint, une seule fois ─────
@@ -154,15 +189,19 @@ function peutAcheter(type, k) {
   const p = palier(type, k);
   if (estPossede(type, k)) return "possédée";
   if (jeu.credits < p.prix) return `il manque ${p.prix - jeu.credits} crédits`;
-  if (type !== "boitier" && allume) return "éteins la machine";
   if (type !== "boitier" && machine.surLePlateau(type)) return "monte ou revends d'abord la pièce qui attend sur le plateau";
   return "";
 }
 function acheter(type, k) {
   const raison = peutAcheter(type, k); if (raison) { toast(`Pas d'achat : ${raison}.`, "erreur", 2600); return false; }
   jeu.credits -= palier(type, k).prix;
-  if (type === "boitier") { jeu.boitiers.push(k); machine.appliquerBoitier(k); message(`${palier(type, k).nom} : la machine change de boîtier.`); }
-  else { envolerCarte(type, k); setTimeout(() => { machine.livrer(type, k); dessinerBoutique(); }, 450); message(`${palier(type, k).nom} arrive sur le plateau. Monte-la à la place de l'ancienne (éteins la machine d'abord).`); }
+  if (type === "boitier") { jeu.boitiers.push(k); machine.appliquerBoitier(k); passager(`${palier(type, k).nom} : la machine change de boîtier.`, "succes"); }
+  else {
+    // l'achat se fait machine allumée ou non (s01) ; la pose, machine éteinte. Le message dit le geste (m06).
+    envolerCarte(type, k); setTimeout(() => { machine.livrer(type, k); dessinerBoutique(); }, 450);
+    const la = FEMININ.includes(type) ? "la" : "le", ancien = { cpu: "l'ancien processeur", ram: "l'ancienne barrette", lecteur: "l'ancien lecteur", alim: "l'ancien bloc", refroidissement: "le processeur" }[type];
+    message(allume ? `${palier(type, k).nom} sur le plateau : éteins la machine pour ${la} monter.` : `${palier(type, k).nom} sur le plateau : clique-${la}, puis ${ancien}.`);
+  }
   hud(); sauver(); dessinerBoutique(); return true;
 }
 // La carte achetée s'envole de la boutique vers la machine.
@@ -184,7 +223,7 @@ function revendre(type, k) {
   const raison = peutRevendre(type, k); if (raison) { toast(`Pas de revente : ${raison}.`, "erreur", 2600); return false; }
   const gain = revente(palier(type, k).prix); jeu.credits += gain;
   if (type === "boitier") jeu.boitiers = jeu.boitiers.filter((b) => b !== k); else machine.supprimerPiece(`${type}:${k}`);
-  message(`${palier(type, k).nom} revendu : +${gain} crédits.`); hud(); sauver(); dessinerBoutique(); return true;
+  passager(`${palier(type, k).nom} revendu${FEMININ.includes(type) ? "e" : ""} : +${gain} crédits.`, "succes"); hud(); sauver(); dessinerBoutique(); return true;
 }
 function dessinerBoutique() {
   const dem = wattsDemandes(), disp = wattsDisponibles(), T = Math.round(jeu.temperature);
@@ -241,20 +280,20 @@ restaurer(etatSauve);
 // Éteindre : tout s'arrête, la caméra revient à l'établi. Redémarrer : le BIOS repart.
 function basculer() { if (allume) eteindre(); else allumer(); }
 function allumer() {
-  const manque = MONTAGE.filter((t) => !machine.etat[t]).map((t) => nomType(t).toLowerCase());
-  if (manque.length) { message(`Rien ne s'allume : il manque ${manque.join(", ")}.`, true); return; }
-  if (machine.selection) machine.selection = null;
-  machine.allumer(true); allume = true; boutonAllumer(); demarrer();
+  const manque = MONTAGE.filter((t) => !machine.etat[t]).map((t) => COURT[t]);
+  if (manque.length) { message(`Il manque : ${manque.join(", ")}.`, true); return; }
+  if (machine.selection) machine.reposer();
+  machine.allumer(true); allume = true; boutonAllumer(); $("panneau-memoire").classList.remove("eteinte"); api.getPanel("memoire").api.setActive(); demarrer();
   machine.zoomerEcran().then(montrerTerminal);
 }
 function eteindre() {
   allume = false; bloque = false; arena = null; machine.allumer(false); boutonAllumer(); cacherTerminal(); machine.revenir();
-  message("La machine est éteinte."); dessinerBoutique();
+  $("panneau-memoire").classList.add("eteinte"); message("Machine éteinte : change des pièces, ou rallume-la."); dessinerBoutique();
 }
-function redemarrer() { demarrer(); message("La machine redémarre."); }
+function redemarrer() { demarrer(); passager("La machine redémarre."); }
 function demarrer() {
   const e = machine.etat, cpu = spec("cpu"), ram = spec("ram"), lect = spec("lecteur");
-  bloque = false;
+  bloque = false; biosLigne = null;
   arena = new Arena({ libre: true, memorySize: ram.cases, columns: LIBRE.COLONNES, cycles: Infinity, seed: 1 });
   arena.capaciteLecteur = lect.mots;
   if (e.disquette) arena.inserer(DISQUETTES.find((d) => d.nom === e.disquette));
@@ -271,23 +310,28 @@ function demarrer() {
     moniteur.ecrire(lignes[i] + "\n");
     if (++i < lignes.length) return;
     clearInterval(t);
-    if (!energieOk) { bloque = true; message(`Le bloc d'alimentation ne suffit pas : ${dem} W demandés, ${disp} W disponibles. Éteins, et change le bloc ou les pièces (la boutique).`, true); return; }
+    if (!energieOk) { bloque = true; biosLigne = "eteins, change le bloc ou les pieces.\n"; message(`${dem} W demandés, ${disp} W fournis : éteins, change le bloc (boutique).`, true); return; }
     prime("allume"); etapeFaite("allume");
     if (os) { etapeFaite("os"); moniteur.demarrer(); prime("moniteur"); message("Le moniteur répond : tape ? puis Entrée."); }
-    else message("Le BIOS n'a pas trouvé de système. « Voir l'établi », insère la disquette OS, puis « Redémarrer ».", true);
+    else { biosLigne = "pas de systeme : insere la disquette OS\npuis redemarre.\n"; message("Pas de système. Va à l'établi, insère la disquette OS, puis redémarre.", true); }
   }, 300);
   dessinerBoutique();
 }
-function boutonAllumer() { const b = $("allumer"); b.textContent = allume ? "Éteindre" : "Allumer"; iconifier(b, "alimentation", b.textContent); b.classList.toggle("primaire", !allume); }
+// Un bouton avec son icône et son mot (l03 : les mots des messages se retrouvent sur les boutons).
+const etiqueter = (b, nom, libelle) => { b.innerHTML = `${icone(nom)}<span>${libelle}</span>`; b.title = libelle; b.setAttribute("aria-label", libelle); b.classList.remove("icone-seule"); b.classList.add("icone-texte"); };
+function boutonAllumer() { const b = $("allumer"); etiqueter(b, "alimentation", allume ? "Éteindre" : "Allumer"); b.classList.toggle("primaire", !allume); }
 $("allumer").addEventListener("click", basculer); boutonAllumer();
 iconifier($("ejecter"), "ejecter", "Éjecter la disquette"); $("ejecter").addEventListener("click", () => machine.ejecter());
 $("boitier").addEventListener("click", () => { if (machine.etat.boitier) machine.retirerBoitier(); else machine.remettreBoitier(); });
-iconifier($("t-etabli"), "etabli", "Voir l'établi"); $("t-etabli").addEventListener("click", () => { cacherTerminal(); machine.revenir(); });
-iconifier($("t-reset"), "reinitialiser", "Redémarrer"); $("t-reset").addEventListener("click", () => { redemarrer(); term.focus(); });   // le clavier reste au terminal
-iconifier($("t-eteindre"), "alimentation", "Éteindre"); $("t-eteindre").addEventListener("click", eteindre);
-iconifier($("vue-etabli"), "etabli", "Vue : l'établi"); $("vue-etabli").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir(); } else machine.vue("etabli"); });
-iconifier($("vue-carte"), "carte", "Vue : la carte mère"); $("vue-carte").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir().then(() => machine.vue("carte")); } else machine.vue("carte"); });
-iconifier($("vue-ecran"), "ecran", "Vue : l'écran"); $("vue-ecran").addEventListener("click", () => { if (allume) machine.zoomerEcran().then(montrerTerminal); else message("L'écran est éteint : allume la machine (le bouton rouge).", true); });
+etiqueter($("t-etabli"), "etabli", "Établi"); $("t-etabli").addEventListener("click", () => { cacherTerminal(); machine.revenir(); });
+etiqueter($("t-reset"), "reinitialiser", "Redémarrer"); $("t-reset").addEventListener("click", () => { redemarrer(); term.focus(); });   // le clavier reste au terminal
+etiqueter($("t-eteindre"), "alimentation", "Éteindre"); $("t-eteindre").addEventListener("click", eteindre);
+$("vue-etabli").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir(); } else machine.vue("etabli"); marquerVue("etabli"); });
+$("vue-carte").addEventListener("click", () => { if (machine.zoome) { cacherTerminal(); machine.revenir().then(() => machine.vue("carte")); } else machine.vue("carte"); marquerVue("carte"); });
+$("vue-ecran").addEventListener("click", () => { if (allume) machine.zoomerEcran().then(montrerTerminal); else passager("L'écran est éteint : allume la machine (le bouton rouge).", "erreur"); });
+marquerVue("etabli");
+// Échap repose la pièce en main (g02) ; le clic droit sur la scène aussi (dans machine3d.js).
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && machine.selection) { machine.reposer(); e.preventDefault(); } });
 const boutonMuet = () => iconifier($("muet"), sons.muet ? "sonCoupe" : "son", sons.muet ? "Son coupé" : "Son"); boutonMuet(); $("muet").addEventListener("click", () => { sons.basculerMuet(); boutonMuet(); });
 $("credits-liste").innerHTML = CREDITS.map(([, titre, auteur, lic, url]) => `<li><b>${titre}</b> par ${auteur}, ${lic}${lic.startsWith("CC-BY") ? ` (<a href="${url}" target="_blank" rel="noopener">poly.pizza</a>)` : ""}</li>`).join("");
 $("credits-bouton").addEventListener("click", () => $("credits").showModal());

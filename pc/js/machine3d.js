@@ -7,8 +7,8 @@
 // pièce a un type et un palier (pc/js/pieces.js), une pièce achetée arrive sur le plateau, une
 // pièce remplacée y retourne, le refroidissement se pose sur le processeur, les ventilateurs
 // tournent avec la température, trois boîtiers.
-// On clique une pièce (elle se soulève), on la tourne (R ou le bouton), on clique son support :
-// si le détrompeur passe, elle se pose ; sinon elle cogne et revient.
+// Kevin, 1/1 (page « PC Expérience ») : on clique une pièce puis son support, ou on la glisse
+// jusqu'à lui ; Échap, le clic droit ou un clic hors cible la reposent sur le plateau.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as TEX from "./textures.js";
@@ -46,13 +46,13 @@ function ventilateur(r) {
 // Kevin, 1/1 : plus de rotation ni de détrompeur à aligner (« pain in the neck ») : on clique la
 // pièce, on clique son support, elle se pose. Les repères dorés restent, en décor.
 export const TYPES = {
-  cpu: { support: "Support du processeur", supportDetail: "le carré creux sur la carte", cible: V(-1.6, 0.19, -0.9), attente: V(-5.4, -0.26, -4.7), rotation: 0, cle: false, raison: "", etape: "cpu" },
-  refroidissement: { support: "Le processeur", supportDetail: "le refroidissement se pose dessus", cible: V(-1.6, 0.37, -0.9), attente: V(-5.4, -0.26, -3.1), rotation: 0, cle: false, raison: "", etape: "radiateur" },
-  ram: { support: "Fente de la barrette", supportDetail: "la longue fente noire", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -1.0), rotation: 0, cle: false, raison: "", etape: "ram" },
-  lecteur: { support: "Connecteur de la nappe", supportDetail: "la rangée de broches à côté de la baie", cible: V(2.4, 0.17, 1.3), attente: V(-5.4, -0.26, 2.1), rotation: 0, cle: false, raison: "", etape: "lecteur" },
-  ecran: { nom: "Prise de l'écran", detail: "la sortie : ce que la machine affiche", support: "Port de l'écran", supportDetail: "le port VGA bleu", cible: V(0.2, 0.2, -2.0), attente: V(0.4, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
-  clavier: { nom: "Prise du clavier", detail: "l'entrée : ce que tu tapes", support: "Port du clavier", supportDetail: "le port PS/2 violet", cible: V(-2.6, 0.2, -2.0), attente: V(-2.8, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
-  alim: { support: "Connecteur d'alimentation", supportDetail: "le connecteur ATX blanc à 24 broches", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.5), rotation: 0, cle: false, raison: "", etape: "brancher" },
+  cpu: { support: "Support du processeur", supportLe: "le support du processeur", supportDetail: "le carré creux sur la carte", cible: V(-1.6, 0.19, -0.9), attente: V(-5.4, -0.26, -4.7), rotation: 0, cle: false, raison: "", etape: "cpu" },
+  refroidissement: { support: "Le processeur", supportLe: "le processeur", supportDetail: "le radiateur se pose dessus", cible: V(-1.6, 0.37, -0.9), attente: V(-5.4, -0.26, -3.1), rotation: 0, cle: false, raison: "", etape: "radiateur" },
+  ram: { support: "Fente de la barrette", supportLe: "la fente de la barrette", supportDetail: "la longue fente noire", cible: V(1.1, 0.2, 0.1), attente: V(-5.4, -0.26, -1.0), rotation: 0, cle: false, raison: "", etape: "ram" },
+  lecteur: { support: "Connecteur de la nappe", supportLe: "le connecteur de la nappe", supportDetail: "la rangée de broches à côté de la baie", cible: V(2.4, 0.17, 1.3), attente: V(-5.4, -0.26, 2.1), rotation: 0, cle: false, raison: "", etape: "lecteur" },
+  ecran: { nom: "Prise de l'écran", detail: "la sortie : ce que la machine affiche", support: "Port de l'écran", supportLe: "le port bleu de l'écran", supportDetail: "le port VGA bleu", cible: V(0.2, 0.2, -2.0), attente: V(0.4, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
+  clavier: { nom: "Prise du clavier", detail: "l'entrée : ce que tu tapes", support: "Port du clavier", supportLe: "le port violet du clavier", supportDetail: "le port PS/2 violet", cible: V(-2.6, 0.2, -2.0), attente: V(-2.8, -0.22, -3.6), rotation: 0, cle: false, raison: "", etape: "brancher" },
+  alim: { support: "Connecteur d'alimentation", supportLe: "le connecteur d'alimentation", supportDetail: "le connecteur ATX blanc à 24 broches", cible: V(2.1, 0.24, -2.0), attente: V(-5.4, -0.26, 5.5), rotation: 0, cle: false, raison: "", etape: "brancher" },
 };
 // Ce qu'il faut pour que la machine soit montée.
 export const MONTAGE = ["cpu", "refroidissement", "ram", "lecteur", "ecran", "clavier", "alim"];
@@ -76,7 +76,7 @@ export class Machine3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.2;
     this.scene = new THREE.Scene(); this.scene.background = TEX.fond(); this.scene.fog = new THREE.Fog("#242a44", 18, 34);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100); this.camera.position.copy(VUE.position);
-    this.controls = new OrbitControls(this.camera, canvas); this.controls.target.copy(VUE.cible); this.controls.enableDamping = true; this.controls.maxPolarAngle = 1.45; this.controls.minDistance = 4; this.controls.maxDistance = 22;
+    this.controls = new OrbitControls(this.camera, canvas); this.controls.target.copy(VUE.cible); this.controls.enableDamping = true; this.controls.dampingFactor = 0.15;   // court : la scène s'arrête avec la souris (g03) this.controls.maxPolarAngle = 1.45; this.controls.minDistance = 4; this.controls.maxDistance = 22;
     this.scene.add(new THREE.HemisphereLight("#dfe6ff", "#4a3e36", 1.0));
     const plafonnier = new THREE.PointLight("#fff6e8", 400, 90, 1.6); plafonnier.position.set(1, 28, 3); this.scene.add(plafonnier);
     // le soleil entre par la fenêtre, à gauche
@@ -99,12 +99,42 @@ export class Machine3D {
     const demandee = new URLSearchParams(location.search).get("qualite");   // ?qualite=basse : les tests, les machines faibles
     if (demandee) this.qualite.decidee = true;
     this.appliquerQualite(demandee === "basse" || (!demandee && R.pc.qualite === 2) ? "basse" : "haute");
+    // le chargement (modèles et textures) : la page affiche où il en est (p01)
+    THREE.DefaultLoadingManager.onProgress = (url, n, total) => this.sur({ type: "chargement", n, total });
+    THREE.DefaultLoadingManager.onLoad = () => this.sur({ type: "chargement", fini: true });
     this.pret = this.habiller().catch((e) => { console.warn("modèles 3D :", e); });
     // l'intro : la caméra entre dans la pièce et se pose sur l'établi (une fois par session)
     if (R.pc.intro && !sessionStorage.getItem("pc.intro")) { sessionStorage.setItem("pc.intro", "1"); this.camera.position.set(16, 6, 28); this.controls.target.set(-2, 1, 2); this.camera.lookAt(this.controls.target); this.controls.enabled = false; this.introVol = this.voler(VUE.position, VUE.cible, 2400).then(() => { this.controls.enabled = true; this.introVol = null; }); }
-    canvas.addEventListener("pointerdown", (e) => { this.depart = [e.clientX, e.clientY]; });
-    canvas.addEventListener("pointerup", (e) => { if (this.depart && Math.hypot(e.clientX - this.depart[0], e.clientY - this.depart[1]) < 6) this.clic(e); this.depart = null; });
-    canvas.addEventListener("pointermove", (e) => { this.dernierPointeur = e; });
+    // Le pointeur (Kevin, 1/1, g01 : les deux gestes marchent). Un clic (enfoncé puis relâché sans
+    // bouger) agit sur ce qu'il touche. Un glisser qui part d'une pièce du plateau la prend et la fait
+    // suivre le pointeur ; relâchée sur sa cible elle se pose, ailleurs elle reste en main. Un glisser
+    // qui part d'autre chose fait tourner la caméra (OrbitControls regarde `enabled`, coupé ici avant
+    // lui : l'écouteur est en capture). Le clic droit repose la pièce en main (g02).
+    canvas.addEventListener("pointerdown", (e) => {
+      this.depart = [e.clientX, e.clientY]; this.glisse = null;
+      if (e.button !== 0 || this.vol || this.zoome || this.introVol) return;
+      const t = this.toucher(e), p = t && t.u.role === "piece" && this.pieces[t.u.id];
+      if (p && !p.posee && !this.verrou) { this.glisse = { id: p.id, debut: false, pointerId: e.pointerId }; this.controls.enabled = false; }
+    }, true);
+    canvas.addEventListener("pointermove", (e) => {
+      this.dernierPointeur = e;
+      const g = this.glisse; if (!g || !this.depart) return;
+      if (!g.debut) {
+        if (Math.hypot(e.clientX - this.depart[0], e.clientY - this.depart[1]) < 6) return;
+        g.debut = true; try { canvas.setPointerCapture(e.pointerId); } catch { /* rien */ }
+        if (this.selection !== g.id) this.prendre(g.id, { cadrer: false, lever: false }); else { clearTimeout(this.retourTimer); this.retourPrevu = false; }
+      }
+      this.suivre(g.id, e);
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      const g = this.glisse; this.glisse = null;
+      this.controls.enabled = !this.vol && !this.zoome && !this.introVol;
+      if (g && g.debut) { try { canvas.releasePointerCapture(g.pointerId); } catch { /* rien */ } this.deposer(g.id, e); }
+      else if (this.depart && Math.hypot(e.clientX - this.depart[0], e.clientY - this.depart[1]) < 6 && e.button === 0) this.clic(e);
+      this.depart = null;
+    });
+    canvas.addEventListener("pointercancel", () => { const g = this.glisse; this.glisse = null; this.depart = null; this.controls.enabled = !this.vol && !this.zoome && !this.introVol; if (g && g.debut) { const p = this.pieces[g.id]; if (p && !p.posee) this.glisser(p.groupe, p.repos.clone().add(V(0, 0.6, 0)), 300); } });
+    canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.reposer(); });
     canvas.addEventListener("pointerleave", () => { this.dernierPointeur = null; this.survoler(null); });
     this.redimensionner(); new ResizeObserver(() => this.redimensionner()).observe(canvas.parentElement || canvas);
   }
@@ -120,7 +150,7 @@ export class Machine3D {
     // le bureau et le tapis sous la carte
     // le plan de travail provisoire (le modèle du bureau le remplace quand il est chargé) et le tapis antistatique
     this.planProvisoire = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), mat("#ffffff", { map: TEX.bois(), roughness: 0.85 })); this.planProvisoire.rotation.x = -Math.PI / 2; this.planProvisoire.position.y = -0.3; this.planProvisoire.receiveShadow = true; s.add(this.planProvisoire);
-    const tapis = boite(9.4, 0.04, 6.6, TEX.pbr("Rubber004", [3, 2], { color: "#3a4052" })); tapis.position.set(1.0, -0.28, 0.1); s.add(tapis);
+    const tapis = boite(9.4, 0.04, 6.6, TEX.pbr("Rubber004", [3, 2], { color: "#3a4052", relief: false })); tapis.position.set(1.0, -0.28, 0.1); s.add(tapis);
     // la carte mère sur sa plaque
     const plaqueCarte = boite(6.4, 0.2, 5.4, "#3a3f55"); plaqueCarte.position.set(0, -0.16, 0); s.add(plaqueCarte);
     const carte = boite(6, 0.12, 5, mat("#ffffff", { map: TEX.circuit(), roughness: 0.7 })); s.add(carte); this.carte = carte;
@@ -292,7 +322,7 @@ export class Machine3D {
     contenu.position.sub(centre); g.add(contenu); g.helices = contenu.helices; g.led = contenu.led;
     g.rotation.y = d.rotation * Math.PI / 2; g.position.copy(d.attente);
     g.userData = { role: "piece", piece: type, id, nom: this.nomPiece(type, k), detail: this.detailPiece(type, k) }; g.traverse((o) => { o.userData.piece = type; o.userData.id = id; });
-    this.scene.add(g); this.cliquables.push(g);
+    this.scene.add(g); this.cliquables.push(g); g.updateMatrixWorld(true);
     const p = { id, type, palier: k, groupe: g, rotation: d.rotation, angle: g.rotation.y, posee: false, repos: g.position.clone(), helices: g.helices || [], led: g.led || null, centre };
     this.pieces[id] = p;
     if (posee) this.placer(p);
@@ -304,7 +334,7 @@ export class Machine3D {
   cibleDe(p) { return TYPES[p.type].cible.clone().add(p.centre || new THREE.Vector3()); }
   placer(p) {
     p.posee = true; p.rotation = 0; p.angle = 0; p.groupe.rotation.y = 0; p.groupe.position.copy(this.cibleDe(p)); this.etat[p.type] = p.id;
-    if (p.type === "cpu") p.groupe.userData.detail = this.detailPiece("cpu", p.palier) + " · le refroidissement se pose dessus";
+    if (p.type === "cpu") p.groupe.userData.detail = this.detailPiece("cpu", p.palier) + " · le radiateur se pose dessus";
   }
   // Revendre : la pièce quitte la scène (elle n'était pas montée).
   supprimerPiece(id) {
@@ -338,8 +368,9 @@ export class Machine3D {
     const fenteB = boite(1.95, 0.14, 0.06, C.noir); fenteB.position.set(4.1, 0.75, 3.19);
     const trait = boite(2.5, 0.55, 0.02, "#bfb9a8"); trait.position.set(4.1, 0.75, 3.185); this.traitBoitier = trait;
     const led = boite(0.14, 0.06, 0.04, C.ok); led.position.set(3.3, 0.5, 3.19); this.ledBoitier = led;
-    const bouton = cylindre(0.24, 0.1, C.alerte); bouton.rotation.x = Math.PI / 2; bouton.position.set(-2.4, 0.65, 3.2); bouton.userData = { role: "bouton", nom: "Bouton d'allumage", detail: "allume, ou éteint" }; this.boutonBoitier = bouton;
-    const reset = cylindre(0.12, 0.1, "#9aa5c1"); reset.rotation.x = Math.PI / 2; reset.position.set(-1.7, 0.65, 3.2); reset.userData = { role: "reset", nom: "Bouton de redémarrage", detail: "la machine repart du BIOS" };
+    // les boutons sortent de 1,5 cm de la façade : cliquables sous tous les angles (Kevin, 1/1, test à la souris)
+    const bouton = cylindre(0.26, 0.3, C.alerte); bouton.rotation.x = Math.PI / 2; bouton.position.set(-2.4, 0.65, 3.33); bouton.userData = { role: "bouton", nom: "Bouton d'allumage", detail: "allume, ou éteint" }; this.boutonBoitier = bouton;
+    const reset = cylindre(0.15, 0.3, "#9aa5c1"); reset.rotation.x = Math.PI / 2; reset.position.set(-1.65, 0.65, 3.33); reset.userData = { role: "reset", nom: "Bouton de redémarrage", detail: "la machine repart du BIOS" };
     this.ventsBoitier = []; for (let i = 0; i < 9; i++) { const v = boite(0.03, 1.2, 0.08, "#8f8a7c"); v.position.set(5.41, 0.65, -2.2 + i * 0.3); g.add(v); this.ventsBoitier.push(v); }
     const sortie = boite(5.5, 0.6, 0.04, C.noir); sortie.position.set(0.3, 0.1, -2.9); g.add(sortie);
     this.bande = boite(8.6, 0.06, 0.06, mat("#ff4d8b", { emissive: "#ff4d8b", emissiveIntensity: 1.2 })); this.bande.position.set(1.0, 1.58, 3.1); this.bande.visible = false; g.add(this.bande);
@@ -369,32 +400,66 @@ export class Machine3D {
   }
 
   // ─── Le pointeur : le clic, le survol et l'infobulle ─────────────────────
-  toucher(e) {
+  // ignorer : un objet que le rayon traverse (la pièce qu'on glisse, qui cacherait sa cible).
+  toucher(e, ignorer = this.glisse && this.glisse.debut && this.pieces[this.glisse.id] ? this.pieces[this.glisse.id].groupe : null) {
     const r = this.canvas.getBoundingClientRect();
     this.pointeur.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointeur, this.camera);
-    const hit = this.raycaster.intersectObjects(this.cliquables.filter((o) => o.visible), true)[0];   // le boîtier retiré ne bloque pas le clic
+    const hit = this.raycaster.intersectObjects(this.cliquables.filter((o) => o.visible && o !== ignorer), true)[0];   // le boîtier retiré ne bloque pas le clic
     if (!hit) return null;
     let o = hit.object; while (o && !(o.userData && o.userData.role)) o = o.parent;
     return o ? { objet: o, u: { ...hit.object.userData, ...o.userData, nom: hit.object.userData.nom || o.userData.nom, detail: hit.object.userData.detail || o.userData.detail } } : null;
   }
   // Le clic : une pièce (la prendre), un support (la poser), une disquette (l'insérer), les boutons, l'écran.
+  // Une pièce en main : un clic sur autre chose qu'une pièce ou un support la repose, sans rien
+  // déclencher d'autre (g02) ; un clic sur elle-même la repose aussi.
   clic(e) {
     if (this.vol) return;
-    const t = this.toucher(e); if (!t) return;
-    const u = t.u, sel = this.selection && this.pieces[this.selection];
+    const t = this.toucher(e), sel = this.selection && this.pieces[this.selection];
+    if (!t) { if (sel) this.reposer(); return; }
+    const u = t.u;
     if (u.role === "piece" && this.pieces[u.id] && this.pieces[u.id].posee) {
-      // une pièce montée : le refroidissement se pose sur le processeur ; une pièce du même type en main la remplace
+      // une pièce montée : le radiateur se pose sur le processeur ; une pièce du même type en main la remplace
       if (u.piece === "cpu" && sel && sel.type === "refroidissement") this.poser("refroidissement");
       else if (sel && sel.type === u.piece) this.poser(u.piece);
+      else if (sel) this.reposer();
       return;
     }
-    if (u.role === "piece" && this.pieces[u.id]) { this.prendre(u.id); return; }
-    if (u.role === "disquette") { this.insererDisquette(u.disquette); return; }
-    if (u.role === "support") { if (u.piece === "cpu" && sel && sel.type === "refroidissement") this.poser("refroidissement"); else this.poser(u.piece); }
+    if (u.role === "piece" && this.pieces[u.id]) { if (sel && sel.id === u.id) this.reposer(); else this.prendre(u.id); return; }
+    if (u.role === "support") { if (u.piece === "cpu" && sel && sel.type === "refroidissement") this.poser("refroidissement"); else this.poser(u.piece); return; }
+    if (sel) { this.reposer(); return; }
+    if (u.role === "disquette") this.insererDisquette(u.disquette);
     else if (u.role === "bouton") this.sur({ type: "bouton" });
     else if (u.role === "reset") this.sur({ type: "reset" });
     else if (u.role === "ecran") this.sur({ type: "ecran" });
+  }
+  // La pièce glissée suit le pointeur, à hauteur constante au-dessus du bureau.
+  suivre(id, e) {
+    const p = this.pieces[id]; if (!p || p.posee) return;
+    const r = this.canvas.getBoundingClientRect();
+    this.pointeur.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); this.raycaster.setFromCamera(this.pointeur, this.camera);
+    const h = p.repos.y + 0.9, pt = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -h), pt)) return;
+    p.groupe.position.set(Math.max(-9, Math.min(11, pt.x)), h, Math.max(-8, Math.min(9, pt.z)));
+    if (this.cables[p.type]) this.majCable(this.cables[p.type]);
+  }
+  // Relâchée : sur sa cible (son support, ou le processeur pour le radiateur, ou la pièce montée
+  // du même type) elle se pose ; sur un autre support, le refus dit lequel ; ailleurs elle reste en main.
+  deposer(id, e) {
+    const p = this.pieces[id]; if (!p || p.posee) return;
+    const t = this.toucher(e, p.groupe), u = t && t.u;
+    const pourRadiateur = (piece) => piece === "cpu" && p.type === "refroidissement";
+    if (u && u.role === "support") this.poser(pourRadiateur(u.piece) ? "refroidissement" : u.piece);
+    else if (u && u.role === "piece" && this.pieces[u.id] && this.pieces[u.id].posee && (u.piece === p.type || pourRadiateur(u.piece))) this.poser(p.type);
+    if (!p.posee) this.glisser(p.groupe, p.repos.clone().add(V(0, 0.6, 0)), 350, this.cables[p.type] ? () => this.majCable(this.cables[p.type]) : null);
+  }
+  // Reposer la pièce en main sur le plateau (Échap, clic droit, clic hors cible).
+  reposer() {
+    const p = this.selection && this.pieces[this.selection]; if (!p) return false;
+    this.selection = null; this.eclairer(p.groupe, 0); this.cacherGuide();
+    this.glisser(p.groupe, p.repos, 350, this.cables[p.type] ? () => this.majCable(this.cables[p.type]) : null);
+    if (this.cadree) { this.cadree = false; clearTimeout(this.retourTimer); this.retourPrevu = true; this.vue("etabli").then(() => { this.retourPrevu = false; }); }
+    this.sur({ type: "repose", piece: p.type, palier: p.palier }); return true;
   }
   survoler(t) {
     const avant = this.survol && this.survol.objet; const apres = t && t.objet;
@@ -413,16 +478,18 @@ export class Machine3D {
   eclairer(objet, intensite) { objet.traverse((o) => { if (o.isMesh && o.material.emissive && o !== this.bande) { o.material.emissive.set(C.or); o.material.emissiveIntensity = intensite; } }); }
 
   // ─── Les gestes ──────────────────────────────────────────────────────────
-  prendre(id) {
+  // cadrer : la caméra glisse pour voir la pièce et son support (pas quand on la glisse à la main) ;
+  // lever : la pièce monte au-dessus de sa place (pas quand le pointeur la tient déjà).
+  prendre(id, { cadrer = true, lever = true } = {}) {
     const p = this.pieces[id]; if (!p || p.posee) return;
     if (this.verrou) { this.sur({ type: "refus", piece: p.type, raison: "éteins la machine avant de toucher aux pièces" }); return; }
     if (this.selection && this.selection !== id && this.pieces[this.selection]) this.eclairer(this.pieces[this.selection].groupe, 0);
     this.selection = id; this.eclairer(p.groupe, 0.35);
     clearTimeout(this.retourTimer); this.retourPrevu = false;   // une nouvelle pièce en main : pas de retour à l'établi entre-temps
-    for (const q of Object.values(this.pieces)) if (!q.posee) this.glisser(q.groupe, q.id === id ? q.repos.clone().add(V(0, 0.6, 0)) : q.repos, 400, this.cables[q.type] ? () => this.majCable(this.cables[q.type]) : null);
+    for (const q of Object.values(this.pieces)) if (!q.posee && (q.id !== id || lever)) this.glisser(q.groupe, q.id === id ? q.repos.clone().add(V(0, 0.6, 0)) : q.repos, 400, this.cables[q.type] ? () => this.majCable(this.cables[q.type]) : null);
     // la pièce bondit un peu vers la caméra
     const g = p.groupe, r0 = g.rotation.x, t0 = performance.now(); this.anims.push(() => { const k = Math.min(1, (performance.now() - t0) / 420); g.rotation.x = r0 + Math.sin(k * Math.PI) * 0.12; return k < 1; });
-    this.montrerGuide(p); this.cadrer(p);
+    this.montrerGuide(p); if (cadrer) this.cadrer(p);
     this.sur({ type: "selection", piece: p.type, palier: p.palier, rotation: p.rotation, cle: TYPES[p.type].cle });
   }
   // Plus de rotation (Kevin, 1/1) : la pièce s'oriente seule en se posant.
@@ -441,7 +508,7 @@ export class Machine3D {
     if (remplacee) this.demonter(remplacee.id);
     if (type === "cpu" && this.etat.refroidissement) this.demonter(this.etat.refroidissement);
     p.posee = true; this.selection = null; this.eclairer(p.groupe, 0); this.etat[type] = p.id;
-    if (type === "cpu") p.groupe.userData.detail = this.detailPiece("cpu", p.palier) + " · le refroidissement se pose dessus";
+    if (type === "cpu") p.groupe.userData.detail = this.detailPiece("cpu", p.palier) + " · le radiateur se pose dessus";
     const g = p.groupe, dep = g.position.clone(), haut = cible.clone().add(V(0, 1.2, 0)), t0 = performance.now();
     this.anims.push(() => { const k = Math.min(1, (performance.now() - t0) / 800); if (k < 0.5) g.position.lerpVectors(dep, haut, facile(k / 0.5)); else g.position.lerpVectors(haut, cible, Math.pow((k - 0.5) / 0.5, 2)); if (cab) this.majCable(cab); if (k >= 1) { this.enclenchement(p); this.apresPose(); } return k < 1; });
     if (this.cadree) { this.retourPrevu = true; clearTimeout(this.retourTimer); this.retourTimer = setTimeout(() => { this.cadree = false; this.vue("etabli").then(() => { this.retourPrevu = false; }); }, 1300); }
@@ -552,6 +619,7 @@ export class Machine3D {
   // Où est un objet à l'écran (coordonnées client) : une pièce (« cpu:0 »), un support
   // (« support:ram »), « bouton », « reset », « ecran », une disquette (« disquette:OS »).
   cible(nom) {
+    this.scene.updateMatrixWorld(true);   // les matrices peuvent dater d'avant un rhabillage
     let v = null;
     if (this.pieces[nom]) {   // le centre du plus gros morceau de la pièce (pas le centre du groupe, qui peut tomber entre deux)
       let gros = null, vol = -1;
@@ -560,8 +628,8 @@ export class Machine3D {
     }
     else if (nom.startsWith("support:")) { const m = this.supports[nom.slice(8)]; v = m && m[0].getWorldPosition(new THREE.Vector3()).add(V(0, 0.1, 0)); }   // le connecteur, pas la baie (qu'une pièce voisine peut cacher)
     else if (nom.startsWith("disquette:")) { const d = this.disquettes[nom.slice(10)]; v = d && d.groupe.position.clone().add(V(0, 0, -0.15)); }
-    else if (nom === "bouton") v = (this.etat.boitier ? this.boutonBoitier : this.bouton).getWorldPosition(new THREE.Vector3());
-    else if (nom === "reset") v = (this.etat.boitier ? this.boitier.children.find((o) => o.userData.role === "reset") : this.scene.children.find((o) => o.userData.role === "reset")).getWorldPosition(new THREE.Vector3());
+    else if (nom === "bouton") v = (this.etat.boitier ? this.boutonBoitier : this.bouton).getWorldPosition(new THREE.Vector3()).add(this.etat.boitier ? V(0, 0, 0.14) : V(0, 0.08, 0));   // la face avant du bouton, pas son centre
+    else if (nom === "reset") v = (this.etat.boitier ? this.boitier.children.find((o) => o.userData.role === "reset") : this.scene.children.find((o) => o.userData.role === "reset")).getWorldPosition(new THREE.Vector3()).add(this.etat.boitier ? V(0, 0, 0.14) : V(0, 0.06, 0));
     else if (nom === "ecran") v = ECRAN.centre.clone();
     if (!v) return null;
     const p = v.project(this.camera), r = this.canvas.getBoundingClientRect();
@@ -686,7 +754,7 @@ export class Machine3D {
       if (!["cpu", "ram", "lecteur", "ecran", "clavier", "alim"].includes(p.type)) continue;
       const contenu = this.groupe(p.type, p.palier), g = new THREE.Group(); const b0 = new THREE.Box3().setFromObject(contenu), centre = b0.getCenter(new THREE.Vector3()); centre.y = 0; contenu.position.sub(centre); g.add(contenu);
       p.centre = centre; g.position.copy(p.posee ? this.cibleDe(p) : p.groupe.position); g.rotation.copy(p.groupe.rotation); g.userData = p.groupe.userData; g.traverse((o) => { o.userData.piece = p.type; o.userData.id = p.id; });
-      this.scene.remove(p.groupe); this.cliquables = this.cliquables.filter((c) => c !== p.groupe); this.scene.add(g); this.cliquables.push(g);
+      this.scene.remove(p.groupe); this.cliquables = this.cliquables.filter((c) => c !== p.groupe); this.scene.add(g); this.cliquables.push(g); g.updateMatrixWorld(true);   // à jour tout de suite : un clic peut arriver avant la prochaine image
       p.groupe = g; p.helices = contenu.helices || []; p.led = contenu.led || null; if (!p.posee) p.repos.copy(g.position);
     }
     for (const c of Object.values(this.cables)) this.majCable(c);
